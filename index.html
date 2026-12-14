@@ -2697,7 +2697,7 @@ async function encodeAac(audio) {
   const cfg = { codec: 'mp4a.40.2', sampleRate: SR, numberOfChannels: 2, bitrate: 192000 };
   try { if (!(await AudioEncoder.isConfigSupported(cfg)).supported) return null; } catch (e) { return null; }
   const out = [], sizes = []; let asc = null, err = null, first = null;
-  const enc = new AudioEncoder({ output: (c, m) => { if (m && m.decoderConfig && m.decoderConfig.description && !asc) { const d = m.decoderConfig.description; asc = [...new Uint8Array(d.buffer ? d.buffer.slice(d.byteOffset || 0, (d.byteOffset || 0) + d.byteLength) : d)]; } if (first === null) first = c.timestamp; const b = new Uint8Array(c.byteLength); c.copyTo(b); out.push(b); sizes.push(b.length); }, error: e => err = e });
+  const enc = new AudioEncoder({ output: (c, m) => { if (m && m.decoderConfig && m.decoderConfig.description && !asc) { const d = m.decoderConfig.description; asc = ascOf(new Uint8Array(d.buffer ? d.buffer.slice(d.byteOffset || 0, (d.byteOffset || 0) + d.byteLength) : d)); } if (first === null) first = c.timestamp; const b = new Uint8Array(c.byteLength); c.copyTo(b); out.push(b); sizes.push(b.length); }, error: e => err = e });
   enc.configure(cfg);
   const n = audio.frames, dv = new DataView(audio.pcm.buffer), CH = 4096;
   for (let o = 0; o < n; o += CH) {
@@ -2713,6 +2713,20 @@ async function encodeAac(audio) {
   // priming: кодер добавляет тишину в начало. Если не сказал сам (отрицательная метка) — меряем щелчком
   const skip = first < 0 ? Math.round(-first / 1e6 * SR) : await aacDelay(cfg, asc);
   return { data: cat(out), sizes, asc, skip };
+}
+// Safari отдаёт в description целый ES-дескриптор (как в esds), Chrome — голый AudioSpecificConfig. Достаём ASC
+function ascOf(b) {
+  const okAsc = a => a.length >= 2 && a.length <= 8 && (a[0] >> 3) >= 1 && (a[0] >> 3) <= 5;
+  let o = 0; if (b.length > 8 && b[0] === 0 && b[1] === 0 && b[2] === 0 && b[3] === 0 && b[4] === 3) o = 4;  // с полным заголовком esds
+  if (b[o] !== 3 && b[o] !== 4) return okAsc(b) ? [...b] : null;
+  while (o < b.length - 1) {
+    const t = b[o++]; let len = 0, c; do { c = b[o++]; len = len << 7 | c & 127; } while (c & 128 && o < b.length);
+    if (t === 3) { const f = b[o + 2]; o += 3 + (f & 128 ? 2 : 0) + (f & 64 ? 1 + b[o + 3] : 0) + (f & 32 ? 2 : 0); }
+    else if (t === 4) o += 13;
+    else if (t === 5) { const a = [...b.slice(o, o + len)]; return okAsc(a) ? a : null; }
+    else o += len;
+  }
+  return null;
 }
 // задержка AAC-кодера в сэмплах: кодируем щелчок, декодируем обратно (ADTS), ищем, куда он уехал
 async function aacDelay(cfg, asc) {
