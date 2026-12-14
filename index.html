@@ -271,6 +271,11 @@ body.bc #bcLane .ps{height:32px;font-size:14px}body.bc #bcLane .mt,body.bc #bcLa
 body.bc #bcPgs{display:flex;gap:1px;margin-top:1px}body.bc #bcPgs button{flex:1;min-height:32px;font-size:12px}body.bc #bcPgs button.on{background:var(--acc);color:#111}
 body.bc .dmbar{flex-wrap:wrap!important;overflow:visible!important}body.bc #dmBrush{order:3;width:100%;display:flex}body.bc #dmBrush button{flex:1;padding:4px 0!important;font-size:11px;min-width:0}
 body.bc #dmPlay,body.bc #dmClear{flex:1!important}
+body.bc #bcMut{order:2;width:100%;display:flex;gap:1px;align-items:stretch}body.bc #bcMut>button{min-height:40px}
+body.bc #bcMutGo{flex:1;font-weight:700}body.bc #bcMutU,body.bc #bcMutR{width:44px}
+body.bc #bcMut .bclk{display:flex!important;width:36px;align-items:center;justify-content:center;background:var(--btn);border:0}body.bc #bcMut .bclt{display:flex;align-items:center;font-size:11px;color:var(--mut);padding:0 6px 0 2px;background:var(--btn)}
+body.bc #dmStatus{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:11px;margin:4px 0 0}body.bc #dmStatus b{font-weight:600}
+body.bc-phone .dc,body.bc-phone .dln{height:26px}body.bc-phone #bcLane .dl,body.bc-phone #bcLane .dl>*{height:36px}body.bc-phone #bcMut>button{min-height:36px}
 /* меню ⋯ */
 #bcSheet{position:fixed;inset:0;z-index:8;background:#000a;display:none;align-items:flex-end;justify-content:center}
 #bcSheet.on{display:flex}
@@ -3293,7 +3298,7 @@ function histGo(step) {
   seq.fillCache = {}; dmSave(); mh.list[j] = snapDM(); histUI();
   setStatus('#dmStatus', `Шаг ${j + 1} из ${mh.list.length}: <b>${dm.g} — ${dm.s}</b>, ${$('#bpm').value} BPM.`);
 }
-function histUI() { const b = $('#dmMutUndo'), f = $('#dmMutRedo'), n = $('#dmHist'); if (!b) return; b.disabled = mh.i <= 0; f.disabled = mh.i >= mh.list.length - 1; n.textContent = mh.list.length > 1 ? `${mh.i + 1} / ${mh.list.length}` : ''; }
+function histUI() { const b = $('#dmMutUndo'), f = $('#dmMutRedo'), n = $('#dmHist'); if (!b) return; b.disabled = mh.i <= 0; f.disabled = mh.i >= mh.list.length - 1; if ($('#bcMutU')) { $('#bcMutU').disabled = b.disabled; $('#bcMutR').disabled = f.disabled; } n.textContent = mh.list.length > 1 ? `${mh.i + 1} / ${mh.list.length}` : ''; }
 function mutate() {
   const L = dm.locks, s = dm.str;
   histPush();
@@ -3577,6 +3582,12 @@ function bcInit() {
   $('#bcTog').appendChild($('header .toggles')); $('#bcTake').appendChild($('#clearAuto')); $('#bcName').appendChild($('#fname'));
   $('#clearAuto').classList.remove('small');
   document.querySelectorAll('aside .stick > .row').forEach(r => { if (!r.children.length) r.remove(); });
+  // мутация и замок темпа — прямо на странице «Сетка»
+  const mr = document.createElement('div'); mr.id = 'bcMut';
+  mr.innerHTML = '<button id="bcMutGo" class="acc">🎲 Мутация</button><button id="bcMutU" title="Назад">↶</button><button id="bcMutR" title="Вперёд">↷</button><button class="lock bclk" data-lock="bpm" title="Замок темпа: мутация не меняет BPM"></button><span class="bclt">темп</span><button class="lock bclk" data-lock="clip" title="Замок нот всех дорожек"></button><span class="bclt">ноты</span>';
+  $('.dmbar').appendChild(mr);
+  $('#bcMutGo').onclick = () => $('#dmMut').click(); $('#bcMutU').onclick = () => $('#dmMutUndo').click(); $('#bcMutR').onclick = () => $('#dmMutRedo').click();
+  renderLocks();
   const xb = document.createElement('button'); xb.id = 'bcExport'; xb.title = 'Экспорт'; xb.innerHTML = '<svg viewBox="0 0 24 24"><path d="M12 15V3M7 8l5-5 5 5"/><path d="M4 13v8h16v-8"/></svg>'; xb.onclick = bcExpOpen; $('header').appendChild(xb);
   const mb = document.createElement('button'); mb.id = 'bcMenu'; mb.textContent = '⋯'; mb.title = 'Меню'; mb.onclick = () => sh.classList.add('on'); $('header').appendChild(mb);
   sh.addEventListener('click', e => { if (e.target === sh || e.target.id === 'bcClose' || e.target.closest('#bcFiles button')) sh.classList.remove('on'); });
