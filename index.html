@@ -268,7 +268,7 @@ body.bc .dc{height:30px}body.bc .dc.v1{background:#6b3d4c}body.bc .dc.v2{backgro
 body.bc #bcLane{margin-bottom:2px}body.bc #bcLane .dl{height:40px;grid-template-columns:minmax(0,1fr) 54px 34px 34px 34px 34px 34px 34px;font-size:13px;gap:1px;padding:0 0 0 8px}
 body.bc #bcLane .dl>*{height:40px;display:flex;align-items:center;justify-content:center}body.bc #bcLane .dl .nm{justify-content:flex-start;color:var(--acc);font-weight:600}
 body.bc #bcLane .ps{height:32px;font-size:14px}body.bc #bcLane .mt,body.bc #bcLane .so{font-size:12px;border:0;background:var(--btn)}
-body.bc #bcPgs{display:flex;gap:1px;margin-top:1px}body.bc #bcPgs button{flex:1;min-height:32px;font-size:12px}body.bc #bcPgs button.on{background:var(--acc);color:#111}
+body.bc #bcPgs{display:flex;gap:1px;margin-top:1px}body.bc #bcPgs button{flex:1;min-height:32px;font-size:12px}body.bc #bcPgs #bcHalf,body.bc #bcPgs #bcDbl{flex:none;width:44px;font-weight:700}body.bc #bcPgs .bcLen{flex:none;display:flex;align-items:center;padding:0 8px;font-size:12px;color:var(--mut);background:var(--btn);min-width:64px;justify-content:center}body.bc #bcPgs button.on{background:var(--acc);color:#111}
 body.bc .dmbar{flex-wrap:wrap!important;overflow:visible!important}body.bc #dmBrush{order:3;width:100%;display:flex}body.bc #dmBrush button{flex:1;padding:4px 0!important;font-size:11px;min-width:0}
 body.bc #dmPlay,body.bc #dmClear{flex:1!important}
 body.bc #bcMut{order:2;width:100%;display:flex;gap:1px;align-items:stretch}body.bc #bcMut>button{min-height:40px}
@@ -3460,7 +3460,8 @@ function dmRenderGridBC(el) {
   dm.bcPg = Math.min(dm.bcPg || 0, pages - 1); const a = dm.bcPg * per;
   let bar = $('#bcLane'); if (!bar) { bar = document.createElement('div'); bar.id = 'bcLane'; el.before(bar); }
   const sl = LANES.find(l => l.k === dm.sel) || LANES[0];
-  bar.innerHTML = laneRow(sl) + (pages > 1 ? `<div id="bcPgs">${[...Array(pages)].map((_, i) => `<button data-pg="${i}" class="${i === dm.bcPg ? 'on' : ''}">такт ${i + 1}</button>`).join('')}</div>` : '');
+  bar.innerHTML = laneRow(sl) + `<div id="bcPgs"><button id="bcHalf" title="Короче вдвое"${dm.len < 4 ? ' disabled' : ''}>÷2</button><span class="bcLen">${dm.len} шаг.</span><button id="bcDbl" title="Длиннее вдвое (копия)"${dm.len * 2 > 64 ? ' disabled' : ''}>×2</button>${pages > 1 ? [...Array(pages)].map((_, i) => `<button data-pg="${i}" class="pg${i === dm.bcPg ? ' on' : ''}">${pages > 2 ? i + 1 : 'такт ' + (i + 1)}</button>`).join('') : ''}</div>`;
+  bar.querySelector('#bcHalf').onclick = () => $('#dmHalf').click(); bar.querySelector('#bcDbl').onclick = () => $('#dmDouble').click();
   bar.querySelectorAll('.dl').forEach(wireLane);
   bar.querySelectorAll('[data-pg]').forEach(b => b.onclick = () => { dm.bcPg = +b.dataset.pg; dm.bcHold = !!seq.timer; dmRenderGrid(); });
   el.style.gridTemplateColumns = `64px repeat(${per}, minmax(0, 1fr))`;
