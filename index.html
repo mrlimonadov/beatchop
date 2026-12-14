@@ -261,6 +261,16 @@ body.bc-phone header .tgroup button,body.bc-phone #bcMenu{width:44px}
 .bcSheet .box{width:100%;max-width:560px;background:var(--panel);border-top:1px solid var(--line);padding:14px 14px calc(14px + env(safe-area-inset-bottom))}
 .bcSheet .gl{margin-top:10px}.bcSheet .seg.wide{display:flex;width:100%}.bcSheet .seg.wide button{flex:1;min-height:44px;font-size:14px}
 #exInfo{margin:12px 0 4px;font-size:13px;color:var(--txt)}#exGo{min-width:120px;min-height:44px}#exCancel{min-height:44px}
+body.bc .dmgrid{min-width:0!important;gap:1px}body.bc .dmwrap{overflow-x:hidden}
+body.bc .dln{height:30px;display:flex;align-items:center;padding:0 6px;font-size:11px;background:var(--panel);white-space:nowrap;overflow:hidden;cursor:pointer}
+body.bc .dln.sel{box-shadow:0 0 0 1px var(--acc) inset;color:var(--acc)}body.bc .dln.mute,body.bc .dln.dim{opacity:.4}
+body.bc .dc{height:30px}body.bc .dc.v1{background:#6b3d4c}body.bc .dc.v2{background:#c9607f}body.bc .dc.v3{background:#f4b3c6}
+body.bc #bcLane{margin-bottom:2px}body.bc #bcLane .dl{height:40px;grid-template-columns:minmax(0,1fr) 54px 34px 34px 34px 34px 34px 34px;font-size:13px;gap:1px;padding:0 0 0 8px}
+body.bc #bcLane .dl>*{height:40px;display:flex;align-items:center;justify-content:center}body.bc #bcLane .dl .nm{justify-content:flex-start;color:var(--acc);font-weight:600}
+body.bc #bcLane .ps{height:32px;font-size:14px}body.bc #bcLane .mt,body.bc #bcLane .so{font-size:12px;border:0;background:var(--btn)}
+body.bc #bcPgs{display:flex;gap:1px;margin-top:1px}body.bc #bcPgs button{flex:1;min-height:32px;font-size:12px}body.bc #bcPgs button.on{background:var(--acc);color:#111}
+body.bc .dmbar{flex-wrap:wrap!important;overflow:visible!important}body.bc #dmBrush{order:3;width:100%;display:flex}body.bc #dmBrush button{flex:1;padding:4px 0!important;font-size:11px;min-width:0}
+body.bc #dmPlay,body.bc #dmClear{flex:1!important}
 /* меню ⋯ */
 #bcSheet{position:fixed;inset:0;z-index:8;background:#000a;display:none;align-items:flex-end;justify-content:center}
 #bcSheet.on{display:flex}
@@ -297,7 +307,7 @@ body.bc-pad aside .stick{height:34dvh}
     <button id="undoBtn" disabled title="Вернуть прошлый дубль">↶</button>
   </div>
   <div class="bpmbox" title="Тяни вверх-вниз · Shift — точнее · колесо · клик — ввести число">
-    <span>BPM</span><input type="number" id="bpm" value="115" min="40" max="300" step="0.1"><button class="lock" data-lock="bpm" title="Замок темпа: мутация не меняет BPM"></button>
+    <span>BPM</span><input type="number" id="bpm" value="115" min="1" max="300" step="0.1"><button class="lock" data-lock="bpm" title="Замок темпа: мутация не меняет BPM"></button>
   </div>
   <div class="tgroup toggles">
     <label><input type="checkbox" id="metro" checked> метроном</label>
@@ -592,7 +602,7 @@ const st = {
 };
 const secs = (v, d) => { v = +v; if (!v) return d; return v > 20 ? v / 1000 : v; };   // old projects stored milliseconds
 const O = () => ({
-  bpm: Math.max(20, +$('#bpm').value || 115),
+  bpm: Math.max(1, +$('#bpm').value || 115),
   q: +$('#quant').value, qs: +$('#qstr').value / 100,
   maxLen: secs($('#maxlen').value, 0.45), vTail: secs($('#vtail').value, 1),
   choke: $('#choke').checked, norm: $('#norm').checked, velSens: +$('#vels').value / 100,
@@ -777,7 +787,7 @@ function pickMarkers(a, b, N, kept, seed) {
   }
   const c = onsetCands(a, b, mode === 'after' ? 'after' : 'hits');
   if (mode === 'grid') {
-    const bpm = Math.max(20, +$('#bpm').value || 115), beat = 60 / bpm, div = +$('#agrid').value, step = div === 1 ? beat * 4 : beat * 4 / div;
+    const bpm = Math.max(1, +$('#bpm').value || 115), beat = 60 / bpm, div = +$('#agrid').value, step = div === 1 ? beat * 4 : beat * 4 / div;
     // grid origin: the strongest hit in the first two bars, so the grid sits on the real beat
     const early = c.filter(o => o.t < a + beat * 8).sort((x, y) => y.s - x.s)[0], o0 = early ? early.t : a;
     const all = []; for (let t = o0 - Math.floor((o0 - a) / step) * step; t < b - 0.05; t += step) all.push(t);
@@ -2305,7 +2315,7 @@ $('#fxFold').onclick = () => { $('#fxdock').classList.toggle('fold'); $('#fxFold
 /* ---- BPM: drag up/down ---- */
 (() => {
   const el = $('#bpm'); let y0 = 0, v0 = 0, moved = false, down = false;
-  const setB = v => { v = Math.max(40, Math.min(300, v)); if (+el.value !== v) { el.value = v; el.dispatchEvent(new Event('change')); } };
+  const setB = v => { v = Math.max(1, Math.min(300, v)); if (+el.value !== v) { el.value = v; el.dispatchEvent(new Event('change')); } };
   el.addEventListener('pointerdown', e => { if (document.activeElement === el) return; e.preventDefault(); down = true; moved = false; y0 = e.clientY; v0 = +el.value || 120; el.setPointerCapture(e.pointerId); });
   el.addEventListener('pointermove', e => { if (!down) return; const dy = y0 - e.clientY; if (Math.abs(dy) > 2) moved = true; if (moved) setB(e.shiftKey ? Math.round((v0 + dy * 0.05) * 10) / 10 : Math.round(v0 + dy * 0.5)); });
   el.addEventListener('pointerup', () => { if (down && !moved) { el.focus(); el.select(); } down = false; });
@@ -3415,27 +3425,18 @@ function loadPattern(p) {
   dmRenderGrid(); dmSave();
   setStatus('#dmStatus', `<b>${p.g} — ${p.s}</b>, ${p.bpm} BPM${$('#syncOn').checked ? ' (темп ведёт Ableton)' : ''}. ${dm.len} шагов${dm.div === 3 ? ', триольная сетка' : ''}.`);
 }
-let dmPaint = null;
-function dmRenderGrid() {
-  const el = $('#dmGrid'); if (!el) return;
-  el.style.gridTemplateColumns = `312px repeat(${dm.len}, minmax(14px, 1fr))`;
-  let h = '<div class="dh"><span>дорожка</span><span>пэд</span><span class="hl">ноты<button class="lock sm" data-lock="clip" title="Замок всего клипа: ноты всех дорожек"></button></span><span class="hl">звук<button class="lock sm" data-lock="kit" title="Замок всего кита: пэды всех дорожек"></button></span><span></span><span></span><span></span><span></span></div>';
-  for (let i = 0; i < dm.len; i++) h += `<div class="dn">${i % dm.div === 0 ? i / dm.div + 1 : ''}</div>`;
-  LANES.forEach(l => {
-    const ln = dm.lanes[l.k];
-    h += `<div class="dl${dm.sel === l.k ? ' sel' : ''}${ln.mute ? ' mute' : ''}${soloAny() && !ln.solo ? ' dim' : ''}" data-l="${l.k}"><span class="nm">${l.name}${LANES.indexOf(l) >= 9 ? `<b class="del" data-del="${l.k}" title="Убрать дорожку">×</b>` : ''}</span><select class="ps" title="Какой пэд играет эта дорожка">${st.slices.map((_, j) => `<option value="${j}"${j === ln.slice ? ' selected' : ''}>${j + 1}</option>`).join('') || '<option>–</option>'}</select><button class="lock sm" data-lock="n_${l.k}" title="Замок нот: мутация не меняет рисунок этой дорожки"></button><button class="lock sm" data-lock="p_${l.k}" title="Замок звука: мутация не меняет пэд этой дорожки"></button><span class="rnd" title="Случайные ноты для этой дорожки (↶ вернёт)">🎲</span><span class="clr" title="Очистить ноты этой дорожки (↶ вернёт)">⌫</span><span class="mt" title="Заглушить">M</span><span class="so${ln.solo ? ' on' : ''}" title="Соло: слышна только эта дорожка (можно несколько)">S</span></div>`;
-    for (let i = 0; i < dm.len; i++) {
-      const c = dm.grid[l.k][i], beat = i % dm.div === 0;
-      h += `<div class="dc${beat ? ' bt' : ''}${c ? ' v' + c.v : ''}${c && c.f ? ' fl' : ''}" data-l="${l.k}" data-i="${i}">${c && c.r > 1 ? c.r : ''}</div>`;
-    }
-  });
-  el.innerHTML = h;
+function laneRow(l) {
+  const ln = dm.lanes[l.k];
+  return `<div class="dl${dm.sel === l.k ? ' sel' : ''}${ln.mute ? ' mute' : ''}${soloAny() && !ln.solo ? ' dim' : ''}" data-l="${l.k}"><span class="nm">${l.name}${LANES.indexOf(l) >= 9 ? `<b class="del" data-del="${l.k}" title="Убрать дорожку">×</b>` : ''}</span><select class="ps" title="Какой пэд играет эта дорожка">${st.slices.map((_, j) => `<option value="${j}"${j === ln.slice ? ' selected' : ''}>${j + 1}</option>`).join('') || '<option>–</option>'}</select><button class="lock sm" data-lock="n_${l.k}" title="Замок нот: мутация не меняет рисунок этой дорожки"></button><button class="lock sm" data-lock="p_${l.k}" title="Замок звука: мутация не меняет пэд этой дорожки"></button><span class="rnd" title="Случайные ноты для этой дорожки (↶ вернёт)">🎲</span><span class="clr" title="Очистить ноты этой дорожки (↶ вернёт)">⌫</span><span class="mt" title="Заглушить">M</span><span class="so${ln.solo ? ' on' : ''}" title="Соло: слышна только эта дорожка (можно несколько)">S</span></div>`;
+}
+function wireCells(el) {
   el.querySelectorAll('.dc').forEach(d => {
     d.addEventListener('pointerdown', e => { e.preventDefault(); const k = d.dataset.l, i = +d.dataset.i; applyBrush(k, i, true); dmPaint = true; dmRenderCell(d); dmSave(); });
     d.addEventListener('pointerenter', () => { if (dmPaint) { applyBrush(d.dataset.l, +d.dataset.i, false); dmRenderCell(d); } });
   });
-  el.querySelectorAll('[data-del]').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); delLane(b.dataset.del); }));
-  el.querySelectorAll('.dl').forEach(d => {
+}
+function wireLane(d) {
+  d.querySelectorAll('[data-del]').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); delLane(b.dataset.del); }));
     d.querySelector('.mt').addEventListener('click', e => { e.stopPropagation(); const ln = dm.lanes[d.dataset.l]; ln.mute = !ln.mute; dmRenderGrid(); dmSave(); });
     d.querySelector('.so').addEventListener('click', e => { e.stopPropagation(); const ln = dm.lanes[d.dataset.l]; ln.solo = !ln.solo; dmRenderGrid(); dmSave(); });
     d.querySelector('.rnd').addEventListener('click', e => { e.stopPropagation(); randomLane(d.dataset.l); });
@@ -3444,7 +3445,48 @@ function dmRenderGrid() {
     ps.addEventListener('click', e => e.stopPropagation());
     ps.addEventListener('change', () => { dm.sel = d.dataset.l; dm.lanes[d.dataset.l].slice = +ps.value; hit(+ps.value, 100); dmRenderGrid(); dmRenderMap(); dmSave(); });
     d.addEventListener('click', () => { dm.sel = d.dataset.l; const ln = dm.lanes[dm.sel]; if (st.slices[ln.slice]) hit(ln.slice, 100); dmRenderGrid(); dmRenderMap(); });
+  }
+// телефон: сетка во всю ширину, 16 шагов на странице (такты листаются), органы дорожки — в строке над сеткой
+function dmRenderGridBC(el) {
+  const per = Math.min(dm.len, 16), pages = Math.ceil(dm.len / per);
+  dm.bcPg = Math.min(dm.bcPg || 0, pages - 1); const a = dm.bcPg * per;
+  let bar = $('#bcLane'); if (!bar) { bar = document.createElement('div'); bar.id = 'bcLane'; el.before(bar); }
+  const sl = LANES.find(l => l.k === dm.sel) || LANES[0];
+  bar.innerHTML = laneRow(sl) + (pages > 1 ? `<div id="bcPgs">${[...Array(pages)].map((_, i) => `<button data-pg="${i}" class="${i === dm.bcPg ? 'on' : ''}">такт ${i + 1}</button>`).join('')}</div>` : '');
+  bar.querySelectorAll('.dl').forEach(wireLane);
+  bar.querySelectorAll('[data-pg]').forEach(b => b.onclick = () => { dm.bcPg = +b.dataset.pg; dm.bcHold = !!seq.timer; dmRenderGrid(); });
+  el.style.gridTemplateColumns = `64px repeat(${per}, minmax(0, 1fr))`;
+  let h = '<div class="dn"></div>';
+  for (let i = a; i < a + per; i++) h += `<div class="dn">${i % dm.div === 0 ? i / dm.div + 1 : ''}</div>`;
+  LANES.forEach(l => {
+    const ln = dm.lanes[l.k];
+    h += `<div class="dln${dm.sel === l.k ? ' sel' : ''}${ln.mute ? ' mute' : ''}${soloAny() && !ln.solo ? ' dim' : ''}" data-l="${l.k}">${l.name}</div>`;
+    for (let i = a; i < a + per; i++) {
+      const c = dm.grid[l.k][i];
+      h += `<div class="dc${i % dm.div === 0 ? ' bt' : ''}${c ? ' v' + c.v : ''}${c && c.f ? ' fl' : ''}" data-l="${l.k}" data-i="${i}">${c && c.r > 1 ? c.r : ''}</div>`;
+    }
   });
+  el.innerHTML = h; wireCells(el);
+  el.querySelectorAll('.dln').forEach(d => d.onclick = () => { dm.sel = d.dataset.l; const ln = dm.lanes[dm.sel]; if (st.slices[ln.slice]) hit(ln.slice, 100); dmRenderGrid(); dmRenderMap(); });
+  dmMarkStep(seq.cur); renderLocks();
+}
+let dmPaint = null;
+function dmRenderGrid() {
+  const el = $('#dmGrid'); if (!el) return;
+  if (window.__bcOn) return dmRenderGridBC(el);
+  el.style.gridTemplateColumns = `312px repeat(${dm.len}, minmax(14px, 1fr))`;
+  let h = '<div class="dh"><span>дорожка</span><span>пэд</span><span class="hl">ноты<button class="lock sm" data-lock="clip" title="Замок всего клипа: ноты всех дорожек"></button></span><span class="hl">звук<button class="lock sm" data-lock="kit" title="Замок всего кита: пэды всех дорожек"></button></span><span></span><span></span><span></span><span></span></div>';
+  for (let i = 0; i < dm.len; i++) h += `<div class="dn">${i % dm.div === 0 ? i / dm.div + 1 : ''}</div>`;
+  LANES.forEach(l => {
+    h += laneRow(l);
+    for (let i = 0; i < dm.len; i++) {
+      const c = dm.grid[l.k][i], beat = i % dm.div === 0;
+      h += `<div class="dc${beat ? ' bt' : ''}${c ? ' v' + c.v : ''}${c && c.f ? ' fl' : ''}" data-l="${l.k}" data-i="${i}">${c && c.r > 1 ? c.r : ''}</div>`;
+    }
+  });
+  el.innerHTML = h;
+  wireCells(el);
+  el.querySelectorAll('.dl').forEach(wireLane);
   dmMarkStep(seq.cur); renderLocks();
 }
 window.addEventListener('pointerup', () => { if (dmPaint) { dmPaint = null; dmSave(); } });
@@ -3455,6 +3497,10 @@ function dmRenderCell(d) {
 }
 function dmMarkStep(s) {
   seq.cur = s;
+  if (window.__bcOn) {
+    if (s < 0) dm.bcHold = false;
+    else if (!dm.bcHold) { const pg = Math.floor(s / Math.min(dm.len, 16)); if (pg !== (dm.bcPg || 0)) { dm.bcPg = pg; dmRenderGrid(); return; } }
+  }
   document.querySelectorAll('#dmGrid .dc.now').forEach(d => d.classList.remove('now'));
   if (s >= 0) document.querySelectorAll(`#dmGrid .dc[data-i="${s}"]`).forEach(d => d.classList.add('now'));
 }
