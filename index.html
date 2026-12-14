@@ -2577,13 +2577,13 @@ async function renderMovie() {
     const vp0 = (st.p0 && st.p0.vmode) || tl.o.vmode, vSw = st.auto.filter(a => a.k === 'vmode');
     const anyGrid = vp0 === 'grid' || vSw.some(a => a.v === 'grid'), mixed = vSw.length > 0;
     if (anyGrid) [W, H] = gridDims(W, H);
-    let cfg = await pickEncoder(W, H, fps);
+    progress(-1, 'Шаг 1 из 3 · проверяю видеокодер…'); let cfg = await pickEncoder(W, H, fps);
     if (cfg && !(await probeEnc(cfg, W, H)) && Math.min(W, H) > 720) {          // WebKit иногда молча не кодирует большой кадр — берём 720p
       const k = 720 / Math.min(W, H); W = Math.round(W * k / 2) * 2; H = Math.round(H * k / 2) * 2; cfg = await pickEncoder(W, H, fps);
     }
     if (!cfg) throw new Error('H.264 encoder not available');
     const mp4 = wantMp4();
-    const audio = await renderAudio(tl);
+    progress(-1, 'Шаг 1 из 3 · считаю звук…'); const audio = await renderAudio(tl);
     let v = st.srcs[0].v2, voff = 0; const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
     const go = async t => { const x = srcAt(t); v = x.v2; voff = x.off; await seek(v, Math.min(x.dur - 0.01, t - x.off) + 0.0005); };
     const c = cv.getContext('2d', { alpha: false });
@@ -2669,7 +2669,7 @@ async function renderMovie() {
     progress(1, 'Шаг 3 из 3 · упаковываю и сохраняю…');
     let samples = chunks;
     if (!avcC) { const conv = annexBtoAvc(chunks); avcC = conv.avcC; samples = conv.samples; }
-    const aac = mp4 ? await encodeAac(audio) : null;
+    if (mp4) progress(1, 'Шаг 3 из 3 · кодирую звук…'); const aac = mp4 ? await encodeAac(audio) : null; progress(1, 'Шаг 3 из 3 · упаковываю и сохраняю…');
     const mov = writeMov({ W, H, fps, avcC, samples, pcm: audio.pcm, aFrames: audio.frames, mp4, aac });
     const fname = `${baseName()} (${st.expTag || dm.g + ' ' + dm.s} ${Math.round(tl.o.bpm * 10) / 10} BPM).${mp4 ? 'mp4' : 'mov'}`.replace(/[\/:*?"<>|]/g, ''), ok = await save(new Blob([mov], { type: mp4 ? 'video/mp4' : 'video/quicktime' }), fname, `Готово: ${fmt(tl.total)} · ${W}×${H} ${fps} к/с.`);
     overlay(false);
@@ -2722,11 +2722,12 @@ async function encodeAac(audio) {
     enc.encode(ad); ad.close();
     if (enc.encodeQueueSize > 32) await new Promise(r => setTimeout(r, 0));
   }
-  await enc.flush(); enc.close();
+  try { await withTO(enc.flush(), 15000 + n / SR * 1000); } catch (e) { try { enc.close(); } catch (_) {} return null; }
+  enc.close();
   if (err || !out.length) return null;
   if (!asc) { const fi = [96000, 88200, 64000, 48000, 44100, 32000, 24000, 22050, 16000, 12000, 11025, 8000].indexOf(SR); asc = [2 << 3 | fi >> 1, (fi & 1) << 7 | 2 << 3]; }
   // priming: кодер добавляет тишину в начало. Если не сказал сам (отрицательная метка) — меряем щелчком
-  const skip = first < 0 ? Math.round(-first / 1e6 * SR) : await aacDelay(cfg, asc);
+  const skip = first < 0 ? Math.round(-first / 1e6 * SR) : (aacDelay.v ??= await aacDelay(cfg, asc));
   return { data: cat(out), sizes, asc, skip };
 }
 // Safari отдаёт в description целый ES-дескриптор (как в esds), Chrome — голый AudioSpecificConfig. Достаём ASC
@@ -2749,7 +2750,7 @@ async function aacDelay(cfg, asc) {
     const n = SR / 2, at = 8192, f = new Float32Array(n * 2); f[at] = f[n + at] = 0.9;
     const out = []; const e = new AudioEncoder({ output: c => { const b = new Uint8Array(c.byteLength); c.copyTo(b); out.push(b); }, error: () => {} });
     e.configure(cfg); const ad = new AudioData({ format: 'f32-planar', sampleRate: SR, numberOfFrames: n, numberOfChannels: 2, timestamp: 0, data: f });
-    e.encode(ad); ad.close(); await e.flush(); e.close();
+    e.encode(ad); ad.close(); await withTO(e.flush(), 4000); e.close();
     const obj = asc[0] >> 3, fr = (asc[0] & 7) << 1 | asc[1] >> 7, ch = asc[1] >> 3 & 15;
     const adts = cat(out.map(d => { const L = d.length + 7; return cat([u8([0xFF, 0xF1, (obj - 1) << 6 | fr << 2 | ch >> 2, (ch & 3) << 6 | L >> 11, L >> 3 & 255, (L & 7) << 5 | 31, 0xFC]), d]); }));
     const buf = await new OfflineAudioContext(2, 128, SR).decodeAudioData(adts.buffer.slice(0));
@@ -2758,13 +2759,15 @@ async function aacDelay(cfg, asc) {
   } catch (e) { return 2048; }
 }
 // кодер может молча ничего не выдать на большом кадре — проверяем тремя кадрами
+// iOS WebKit: кодер может молча зависнуть на flush — ждём не вечно
+const withTO = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), ms))]);
 async function probeEnc(cfg, W, H) {
   try {
     let n = 0; const e = new VideoEncoder({ output: () => n++, error: () => {} }); e.configure(cfg);
     const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const c = cv.getContext('2d'); c.fillStyle = '#333'; c.fillRect(0, 0, W, H);
     for (let i = 0; i < 3; i++) { c.fillStyle = i % 2 ? '#e87a9c' : '#222'; c.fillRect(0, 0, W / 2, H / 2); const vf = new VideoFrame(cv, { timestamp: i * 33333 }); e.encode(vf, { keyFrame: i === 0 }); vf.close(); }
-    await e.flush(); e.close(); return n > 0;
-  } catch (e) { return false; }
+    await withTO(e.flush(), 4000); e.close(); return n > 0;
+  } catch (err) { return false; }
 }
 /* ---------------- QuickTime .mov writer (H.264 + 16-bit PCM 'sowt') ---------------- */
 function box(type, ...parts) { const body = cat(parts.map(p => p instanceof Uint8Array ? p : u8(p))); return cat([u8([...be32(body.length + 8), ...ascii(type)]), body]); }
