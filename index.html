@@ -276,6 +276,7 @@ body.bc #bcMutGo{flex:1;font-weight:700}body.bc #bcMutU,body.bc #bcMutR{width:44
 body.bc #bcMut .bclk{display:flex!important;width:36px;align-items:center;justify-content:center;background:var(--btn);border:0}body.bc #bcMut .bclt{display:flex;align-items:center;font-size:11px;color:var(--mut);padding:0 6px 0 2px;background:var(--btn)}
 body.bc #dmStatus{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:11px;margin:4px 0 0}body.bc #dmStatus b{font-weight:600}
 body.bc-phone .dc,body.bc-phone .dln{height:26px}body.bc-phone #bcLane .dl,body.bc-phone #bcLane .dl>*{height:36px}body.bc-phone #bcMut>button{min-height:36px}
+#resumeBtn{position:relative;z-index:3;display:block;margin:14px auto 0;max-width:90%;min-height:44px;padding:8px 14px;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* меню ⋯ */
 #bcSheet{position:fixed;inset:0;z-index:8;background:#000a;display:none;align-items:flex-end;justify-content:center}
 #bcSheet.on{display:flex}
@@ -709,10 +710,11 @@ async function loadVideos(files, append, forceAudio) {
       notice('Не могу показать видео', `<b>${escH(file.name)}</b>: это окно не открыло картинку (${why.trim() || 'причина не названа'}). Звук читается.<br><br>• <b>Взять только звук</b> — нарежу и сыграю без картинки.<br>• Или открой <b>video-slicer.html</b> в Chrome.<br>Если пишешь мне — приложи этот текст в скобках.`, [{ t: 'Взять только звук', acc: true, fn: () => loadVideos([file], false, true) }]); continue;
     }
     const last = st.srcs[st.srcs.length - 1], off = last ? last.off + last.dur + GAP : 0;
-    st.srcs.push({ name: file.name, size: file.size, url, v1, v2, v3, buf, off, dur: Math.max(0.1, v1.duration || buf.duration), vw: v1.videoWidth, vh: v1.videoHeight });
+    st.srcs.push({ name: file.name, size: file.size, file, url, v1, v2, v3, buf, off, dur: Math.max(0.1, v1.duration || buf.duration), vw: v1.videoWidth, vh: v1.videoHeight });
   }
   setTimeout(() => markLoad(null), 8000);   // кадры для пэдов тоже едят память — отметку держим ещё немного
   if (!st.srcs.length) return;
+  keepLast.put(st.srcs.map(x => x.file));
   const replaced = !append || before === 0;
   // one long audio buffer for the whole timeline
   const lastS = st.srcs[st.srcs.length - 1], total = lastS.off + lastS.dur, N = Math.ceil(total * SR);
@@ -2406,6 +2408,56 @@ function setStatus(sel, html) { $(sel).innerHTML = html; if (window.__bcOn && se
 const estatus = h => setStatus('#estatus', h);
 const fmt = s => { s = Math.max(0, s); const m = Math.floor(s / 60); return (m ? m + ':' + String((s % 60).toFixed(1)).padStart(4, '0') : s.toFixed(1)) + ' с'; };
 const baseName = () => (st.name || 'video').replace(/\.[^.]+$/, '');
+/* ---------------- телефон: живучесть ---------------- */
+const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.platform || ''));
+// звук идёт и при включённом боковом переключателе «без звука»
+try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
+// после звонка, блокировки или сворачивания iOS «прерывает» звук — будим
+const wakeAudio = () => { if (AC && AC.state !== 'running' && !inHost()) AC.resume().catch(() => {}); };
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { wakeAudio(); if (keepAwake.want) keepAwake(true); } else if (keepAwake.want) keepAwake.left = true; });
+document.addEventListener('pointerdown', wakeAudio, true);
+// экран не гаснет, пока идёт сборка
+let wakeLk = null;
+async function keepAwake(on) {
+  keepAwake.want = on;
+  try {
+    if (on && !wakeLk && navigator.wakeLock && !document.hidden) { wakeLk = await navigator.wakeLock.request('screen'); wakeLk.addEventListener('release', () => wakeLk = null); }
+    else if (!on && wakeLk) { const w = wakeLk; wakeLk = null; await w.release(); }
+  } catch (e) {}
+}
+try { navigator.storage && navigator.storage.persist && navigator.storage.persist().catch(() => {}); } catch (e) {}
+// последнее открытое видео хранится на телефоне (IndexedDB): после перезапуска — «Продолжить»
+const keepLast = {
+  db() { return new Promise((res, rej) => { const r = indexedDB.open('vslicer', 1); r.onupgradeneeded = () => r.result.createObjectStore('files'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); },
+  meta() { try { return JSON.parse(localStorage.getItem('vslicer:last') || 'null'); } catch (e) { return null; } },
+  async put(files) {
+    if (inHost() || !window.indexedDB || !files.every(Boolean)) return;
+    const m = files.map(f => ({ name: f.name, size: f.size, type: f.type })), old = this.meta();
+    if (old && JSON.stringify(old) === JSON.stringify(m)) return;
+    if (files.reduce((a, f) => a + f.size, 0) > 1.5e9) return;
+    try {
+      const db = await this.db();
+      await new Promise((res, rej) => { const t = db.transaction('files', 'readwrite'), os = t.objectStore('files'); os.clear(); files.forEach((f, i) => os.put(f.slice(0, f.size, f.type), i)); t.oncomplete = res; t.onerror = () => rej(t.error); t.onabort = () => rej(t.error); });
+      localStorage.setItem('vslicer:last', JSON.stringify(m)); db.close();
+    } catch (e) { try { localStorage.removeItem('vslicer:last'); } catch (_) {} }
+  },
+  async get() {
+    const m = this.meta(); if (!m) return null;
+    const db = await this.db();
+    const blobs = await Promise.all(m.map((_, i) => new Promise((res, rej) => { const r = db.transaction('files').objectStore('files').get(i); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); })));
+    db.close(); if (blobs.some(b => !b)) return null;
+    return blobs.map((b, i) => new File([b], m[i].name, { type: m[i].type || b.type }));
+  },
+};
+function resumeBtn() {
+  const m = keepLast.meta(), drop = $('#drop'); if (!m || !drop || st.srcs.length) return;
+  let b = $('#resumeBtn'); if (!b) { b = document.createElement('button'); b.id = 'resumeBtn'; b.className = 'acc'; drop.appendChild(b); }
+  b.textContent = '↻ Продолжить: ' + m.map(x => x.name).join(' + ');
+  b.onclick = async e => { e.preventDefault(); e.stopPropagation(); b.disabled = true; b.textContent = 'Открываю…'; try { const fs = await keepLast.get(); if (fs) await loadVideos(fs, false); else { b.remove(); localStorage.removeItem('vslicer:last'); } } catch (err) { b.remove(); notice('Не открылось', 'Сохранённое видео не прочиталось: ' + escH(err.message || err) + '. Открой его заново.'); } };
+}
+// сохранить на телефоне: «Поделиться» → «Сохранить видео» (в Фото) / «Сохранить в Файлы»
+let pendingShare = null;
+const shareBtn = f => ({ t: '⇪ Сохранить / Поделиться', acc: true, fn: () => navigator.share({ files: [f] }).catch(e => { if (e && e.name !== 'AbortError') download(f, f.name); }) });
 function download(blob, name) {
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
   document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
@@ -2435,6 +2487,10 @@ async function save(blob, name, okMsg) {
     if (!['zip', 'json', 'mp4'].includes(ext)) { blob = zip([{ name, data: new Uint8Array(await blob.arrayBuffer()) }]); name = name.replace(/\.[^.]+$/, '') + '.zip'; }
     try { await DL.save({ filename: name, data: blob }); if (okMsg) estatus(okMsg); return true; }
     catch (e) { if (e.code !== 'declined') estatus('Не получилось сохранить (' + escH(e.code || e.message) + ').'); return false; }
+  }
+  if ((IOS || window.__bcOn) && navigator.canShare) {
+    const f = new File([blob], name, { type: blob.type || 'application/octet-stream' });
+    try { if (navigator.canShare({ files: [f] })) { pendingShare = f; setTimeout(() => { if (pendingShare === f) notice('Готово', `<b>${escH(name)}</b>`); }, 0); if (okMsg) estatus(okMsg); return name; } } catch (e) {}
   }
   download(blob, name); if (okMsg) estatus(okMsg); return true;
 }
@@ -2477,6 +2533,7 @@ let cancelRender = false;
 $('#ovCancel').onclick = () => cancelRender = true;
 function notice(title, html, btns = []) {
   if (window.host && host.quiet && /готов/i.test(title)) return;
+  if (pendingShare) { const f = pendingShare; pendingShare = null; btns = [shareBtn(f)].concat(btns); html = html.replace('Файл в «Загрузках».', '') + '<br>Нажми <b>«Сохранить»</b> → <b>' + (/^video/.test(f.type) ? '«Сохранить видео»</b> — ролик ляжет в Фото.' : '«Сохранить в Файлы»</b>.'); }
   $('#nTitle').textContent = title; $('#nBody').innerHTML = html;
   const box = $('#nBtns'); box.innerHTML = '';
   btns.concat([{ t: 'OK', acc: !btns.length }]).forEach(b => { const e = document.createElement('button'); e.textContent = b.t; if (b.acc) e.className = 'acc'; e.onclick = async () => { if (b.fn) await b.fn(); $('#notice').style.display = 'none'; }; box.appendChild(e); });
@@ -2493,7 +2550,11 @@ const canSaveMovie = () => !!(DESK && DESK.fs) || !IN_CLAUDE || !!DL;
 const wantMp4 = () => !!window.__bcOn || (IN_CLAUDE && !(DESK && DESK.fs));   // в Claude и на телефоне — .mp4 (H.264 + AAC), иначе .mov
 window.addEventListener('error', e => notice('Что-то сломалось', 'Ошибка: <b>' + escH(e.message || e) + '</b>' + (e.error && e.error.stack ? '<br><span style="font-size:11px;color:#8b8790">' + escH(e.error.stack.split('\n').slice(1, 3).map(l => l.trim().replace(/\(?(blob|https?|file):\S*?:(\d+):\d+\)?/, 'стр. $2')).join(' · ')) + '</span>' : '') + '<br>Пришли мне этот текст (можно скриншотом) — поправлю.'));
 window.addEventListener('unhandledrejection', e => notice('Что-то сломалось', 'Ошибка: <b>' + escH((e.reason && e.reason.message) || e.reason) + '</b>. Напиши мне этот текст — поправлю.'));
-function overlay(on, title) { $('#overlay').style.display = on ? 'flex' : 'none'; if (title) $('#ovTitle').textContent = title; }
+function overlay(on, title) {
+  $('#overlay').style.display = on ? 'flex' : 'none'; if (title) $('#ovTitle').textContent = title;
+  keepAwake(on); keepAwake.left = false;
+  if (on && (IOS || window.__bcOn) && !$('#ovHint')) { const h = document.createElement('div'); h.id = 'ovHint'; h.className = 'hint'; h.style.cssText = 'display:block;margin:6px 0 0;font-size:12px'; h.textContent = 'Не сворачивай приложение и не блокируй экран, пока идёт сборка.'; $('#ovText').after(h); }
+}
 function progress(p, txt) { $('#bar').classList.toggle('busy', p < 0); if (p >= 0) $('#bar div').style.width = (p * 100).toFixed(1) + '%'; if (txt) $('#ovText').innerHTML = txt; }
 
 function timeline() {
@@ -3711,6 +3772,7 @@ function bcPlace() {
   requestAnimationFrame(() => { drawWave(); drawTake(); });
 }
 bcInit();
+if (!inHost() && !lostLoad) setTimeout(resumeBtn, 0);
 showTab((() => { let t = 'slice'; try { t = localStorage.getItem('vslicer:tab') || (BC ? 'pads' : 'slice'); } catch (e) {} if (BC && (t === 'midi' || t === 'help')) t = 'settings'; if (!BC && t === 'fx') t = 'slice'; return t; })());
 
 window.__vs = { wsola, resampleLin, bakeSlice, st, sync, dm, seq, autoKit, loadPattern, patternEvents, dmToTake, onMidi, hit, processed, renderMovie, exportFcpxml, autoSlice, writeMidi, parseMidi, writeMov, timeline };
