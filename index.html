@@ -2585,10 +2585,19 @@ async function renderMovie() {
     const mp4 = wantMp4();
     progress(-1, 'Шаг 1 из 3 · считаю звук…'); const audio = await renderAudio(tl);
     let v = st.srcs[0].v2, voff = 0; const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
-    const go = async t => { const x = srcAt(t); v = x.v2; voff = x.off; await seek(v, Math.min(x.dur - 0.01, t - x.off) + 0.0005); };
+    const go = async t => { window.__seeks = (window.__seeks || 0) + 1; const x = srcAt(t); v = x.v2; voff = x.off; await seek(v, Math.min(x.dur - 0.01, t - x.off) + 0.0005); };
     const c = cv.getContext('2d', { alpha: false });
+    // кэш кадров: удары повторяются, а перемотка видео (особенно на iPhone) — самое медленное. Каждый кадр ищем один раз
+    const fcache = new Map(), fmax = Math.max(8, Math.floor((window.__bcOn ? 120e6 : 400e6) / (W * H * 4)));
     const raw = document.createElement('canvas'); raw.width = W; raw.height = H;
     const rc = raw.getContext('2d', { alpha: false }), RS = newVfx(), pat = paramsTimeline(st.p0 || { ...P }, st.auto);
+    const fkey = t => Math.round(t * fps);
+    const keep = t => { const k = fkey(t); if (fcache.size >= fmax || fcache.has(k)) return; const cc = document.createElement('canvas'); cc.width = W; cc.height = H; cc.getContext('2d', { alpha: false }).drawImage(raw, 0, 0); fcache.set(k, cc); };
+    const seekDraw = async t => {
+      const b = fcache.get(fkey(t));
+      if (b) { rc.drawImage(b, 0, 0); return; }
+      await go(t); fitDraw(rc, v, W, H); keep(t);
+    };
     const chunks = []; let avcC = null, encErr = null;
     const enc = new VideoEncoder({
       output: (chunk, meta) => {
@@ -2625,7 +2634,7 @@ async function renderMovie() {
         if (tt >= 0) while (k < tl.ev.length && tl.ev[k].t <= tt) { const e = tl.ev[k++], dd = gd(e); trig[e.i] = { when: e.t, d: dd ? dd + st.slices[e.i].R : 0, lf: e.lf }; }
         const mode = tt < 0 ? 'cut' : (vat(tt).vmode || vp0);
         if (mode === 'grid') { lfs[f] = null; drawGrid(rc, W, H, tt, i => trig[i]); cutDrawn = false; }
-        else { if (!cutDrawn || Math.abs(srcs[f] - last) > 0.4 / 60) { await go(srcs[f]); last = srcs[f]; fit(); cutDrawn = true; } }
+        else { if (!cutDrawn || Math.abs(srcs[f] - last) > 0.4 / 60) { await seekDraw(srcs[f]); last = srcs[f]; cutDrawn = true; } }
         emit(f); await drain();
       }
     }
@@ -2635,8 +2644,13 @@ async function renderMovie() {
       // find a run of continuously advancing source time
       let j = f;
       while (j + 1 < N && srcs[j + 1] - srcs[j] > 0.5 / fps && srcs[j + 1] - srcs[j] < 1.5 / fps && srcAt(srcs[j + 1]) === srcAt(srcs[f])) j++;
+      let allC = true; for (let q = f; q <= j && allC; q++) allC = fcache.has(fkey(srcs[q]));
+      if (allC) {   // этот кусок уже встречался — берём кадры из памяти, без проигрывания видео
+        for (let q = f; q <= j; q++) { if (cancelRender) throw new Error('cancel'); if (Math.abs(srcs[q] - last) > 0.4 / 60) { rc.drawImage(fcache.get(fkey(srcs[q])), 0, 0); last = srcs[q]; } emit(q); await drain(); }
+        f = j + 1; continue;
+      }
       if (canPlay && j - f >= 8) {
-        await go(srcs[f]); fitDraw(rc, v, W, H); emit(f); last = srcs[f];
+        await go(srcs[f]); fitDraw(rc, v, W, H); keep(srcs[f]); emit(f); last = srcs[f];
         let k = f + 1;
         await new Promise(res => {
           let done = false, stall = null;
@@ -2648,7 +2662,7 @@ async function renderMovie() {
             let over = false;
             while (k <= j && srcs[k] <= mt + 0.006) {
               if (mt - srcs[k] > 0.026) { over = true; break; }        // playback skipped this frame
-              fitDraw(rc, v, W, H); emit(k); last = srcs[k]; k++;
+              fitDraw(rc, v, W, H); keep(srcs[k]); emit(k); last = srcs[k]; k++;
             }
             if (over) { rate = Math.max(0.125, rate / 2); return finish(); }
             if (k > j || cancelRender || v.ended) return finish();
@@ -2657,13 +2671,15 @@ async function renderMovie() {
           };
           v.requestVideoFrameCallback(cb); v.playbackRate = rate; arm(); v.play().catch(finish);
         });
-        if (k === f + 1) { await go(srcs[k]); last = srcs[k]; fitDraw(rc, v, W, H); emit(k); await drain(); k++; }
+        if (k === f + 1) { await seekDraw(srcs[k]); last = srcs[k]; emit(k); await drain(); k++; }
+        else if (rate < 1) rate = Math.min(1, rate * 2);   // прогон прошёл — снова быстрее
         f = k;   // a skipped frame is fetched by seeking in the next pass
         continue;
       }
-      if (Math.abs(srcs[f] - last) > 0.4 / 60) { await go(srcs[f]); last = srcs[f]; fitDraw(rc, v, W, H); }
+      if (Math.abs(srcs[f] - last) > 0.4 / 60) { await seekDraw(srcs[f]); last = srcs[f]; }
       emit(f); await drain(); f++;
     }
+    fcache.forEach(b => { b.width = b.height = 0; }); fcache.clear();
     await enc.flush(); enc.close();
     if (encErr) throw encErr;
     progress(1, 'Шаг 3 из 3 · упаковываю и сохраняю…');
