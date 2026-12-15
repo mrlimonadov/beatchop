@@ -187,7 +187,7 @@ body.bc header h1{font-size:15px;font-weight:700;white-space:nowrap;padding:0 12
 body.bc-phone:not(.bc-land) header h1{display:none}
 body.bc header .tgroup{gap:1px}
 body.bc header .tgroup button,#bcMenu{width:48px;height:44px;min-height:44px;font-size:16px;padding:0;background:var(--panel)}
-body.bc header .tgroup button.rec{background:var(--panel);color:var(--rec)}body.bc header .tgroup button.rec.on{background:var(--rec);color:#fff}
+body.bc.bc-phone header .tgroup button{width:40px;min-width:40px}body.bc header .tgroup button.rec{background:var(--panel);color:var(--rec)}body.bc header .tgroup button.rec.on{background:var(--rec);color:#fff}
 body.bc #dmPlayTop.on{background:var(--acc);color:#111}
 body.bc #bcMenu{margin-left:auto;font-size:20px;border-left:1px solid var(--line)}
 body.bc .bpmbox{background:transparent;border:0;border-left:1px solid var(--line);border-right:1px solid var(--line);padding:0 6px 0 10px;height:44px}
@@ -272,7 +272,7 @@ body.bc #bcPgs{display:flex;gap:1px;margin-top:1px}body.bc #bcPgs button{flex:1;
 body.bc .dmbar{flex-wrap:wrap!important;overflow:visible!important}body.bc #dmBrush{order:3;width:100%;display:flex}body.bc #dmBrush button{flex:1;padding:4px 0!important;font-size:11px;min-width:0}
 body.bc #dmPlay,body.bc #dmClear{flex:1!important}
 body.bc #bcMut{order:2;width:100%;display:flex;gap:1px;align-items:stretch}body.bc #bcMut>button{min-height:40px}
-body.bc #bcMutGo{flex:1;font-weight:700}body.bc #bcMutU,body.bc #bcMutR{width:44px}
+body.bc #bcTail{order:3;width:100%;display:flex;align-items:center;margin:0;padding:2px 8px;background:var(--btn)}body.bc #bcTail label{flex:1;display:flex;align-items:center;gap:8px;font-size:12px}body.bc #bcTail input{flex:1}body.bc #bcMutGo{flex:1;font-weight:700}body.bc #bcMutU,body.bc #bcMutR{width:44px}
 body.bc #bcMut .bclk{display:flex!important;width:36px;align-items:center;justify-content:center;background:var(--btn);border:0}body.bc #bcMut .bclt{display:flex;align-items:center;font-size:11px;color:var(--mut);padding:0 6px 0 2px;background:var(--btn)}
 body.bc #dmStatus{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:11px;margin:4px 0 0}body.bc #dmStatus b{font-weight:600}
 body.bc-phone .dc,body.bc-phone .dln{height:26px}body.bc-phone #bcLane .dl,body.bc-phone #bcLane .dl>*{height:36px}body.bc-phone #bcMut>button{min-height:36px}
@@ -311,6 +311,7 @@ body.bc-pad aside .stick{height:34dvh}
     <button id="stopBtn" title="Стоп всего (Esc)">■</button>
     <button id="hostSync" class="hidden" title="Sync: Play/Stop и темп из Ableton">⟲ Sync</button>
     <button id="undoBtn" disabled title="Вернуть прошлый дубль">↶</button>
+    <button id="mutTop" title="Мутация драм-машины">🎲</button>
   </div>
   <div class="bpmbox" title="Тяни вверх-вниз · Shift — точнее · колесо · клик — ввести число">
     <span>BPM</span><input type="number" id="bpm" value="115" min="1" max="300" step="0.1"><button class="lock" data-lock="bpm" title="Замок темпа: мутация не меняет BPM"></button>
@@ -443,6 +444,7 @@ body.bc-pad aside .stick{height:34dvh}
         <div class="grp"><div class="gl">Грув</div>
           <div class="row"><label>Свинг <input type="range" id="dmSwing" min="0" max="50" value="0"> <span id="dmSwingV" class="num">50%</span></label><button class="lock" data-lock="swing" title="Замок свинга"></button></div>
           <div class="row"><label>Живость <input type="range" id="dmHum" min="0" max="100" value="20"></label><button class="lock" data-lock="human" title="Замок живости"></button></div>
+          <div class="row" id="dmTailRow"><label title="Последний удар перед паузой тянется в паузу. 0 — отрывисто">Хвост <input type="range" id="dmTail" min="0" max="100" value="0"> <span id="dmTailV" class="num">0%</span></label></div>
           <div class="row"><label>Длина <button id="dmHalf" class="mini">÷2</button><span id="dmLen" class="num">16</span><button id="dmDouble" class="mini">×2</button></label><button class="lock" data-lock="len" title="Замок длины"></button></div>
         </div>
         <div class="grp"><div class="gl">Сбивки</div>
@@ -1037,7 +1039,7 @@ async function buildCache() {
 /* ---------------- audio voices ---------------- */
 function velAmp(v) { const s = O().velSens; return (1 - s) + s * Math.pow(v / 127, 1.4); }
 const gd = e => (st.slices[e.i] && st.slices[e.i].mode === 'gate' && e.d) ? e.d : 0;
-function playVoice(ctx, dest, i, vel, when, state, o, dur, lf, revIn) {
+function playVoice(ctx, dest, i, vel, when, state, o, dur, lf, revIn, ext) {
   const sl = st.slices[i]; if (!sl) return null;
   o = o || O();
   const amp = velAmp(vel) * (o.norm ? sl.gain : 1) * 0.85 * (sl.vol ? Math.pow(10, sl.vol / 20) : 1);
@@ -1047,9 +1049,10 @@ function playVoice(ctx, dest, i, vel, when, state, o, dur, lf, revIn) {
     try { L.src.stop(when + 0.012); } catch (e) {}
   }
   const src = ctx.createBufferSource(), pb = sl.pbuf; src.buffer = pb || st.buf;
-  const g = ctx.createGain(), A = Math.max(0.002, sl.A), D = sl.D, Sl = amp * sl.S, R = sl.R;
+  const g = ctx.createGain(), A = Math.max(0.002, sl.A), D = sl.D, Sl = amp * sl.S; let R = sl.R;
   const pvR = sl.pv ? Math.pow(2, sl.pv / 12) : 1, rate = (lf ? Math.pow(2, (lf.semi || 0) / 12) : 1) * pvR;
   let hold = Math.max(0.004, dur ? Math.min(sl.aLen * sl.sf / pvR, dur) : sl.aLen * sl.sf / pvR); if (lf && lf.dec < 1) hold = Math.max(0.02, hold * lf.dec);
+  if (ext && !pb) { const x = Math.min(ext, (st.dur - sl.start) / rate - 0.02) - hold - R; if (x > 0) { hold += x * 0.35; R += x * 0.65; } }   // хвост в паузу: звук идёт дальше по исходнику и плавно гаснет
   const rs = when + hold;
   g.gain.setValueAtTime(0, when);
   if (A < hold) {
@@ -1404,7 +1407,7 @@ function drawGrid(c, W, H, now, trigOf) {
   cells.forEach((si, j) => {
     const sl = st.slices[si], tr = trigOf(si), R = rects[j]; if (!R) return;
     const x = Math.round(R.x) + gap, y = Math.round(R.y) + gap, cw = Math.round(R.x + R.w) - Math.round(R.x) - gap * 2, ch = Math.round(R.y + R.h) - Math.round(R.y) - gap * 2;
-    const len = Math.min(sl.vLen, tr && tr.d ? tr.d : sl.aLen + sl.R), e = tr ? slOff(sl, now - tr.when, tr.lf) : 0;
+    const len = Math.min(Math.max(sl.vLen, tr && tr.x || 0), tr && tr.d ? tr.d : Math.max(sl.aLen + sl.R, tr && tr.x || 0)), e = tr ? slOff(sl, now - tr.when, tr.lf) : 0;
     const f = frameAt(sl.start + Math.min(e, len) + (tr ? 0 : 0.03)); if (!f) return;
     const sc = Math.max(cw / f.width, ch / f.height), sw = cw / sc, sh = ch / sc;
     const pre = tr ? lfFilter(tr.lf, cw) : ''; if (pre) c.filter = pre;
@@ -1619,8 +1622,8 @@ function scheduleEvents(ev, t0, useMode) {
   const ctx = AC, o = O(); st.pb = {};
   for (const e of ev) {
     const d = gd(e);
-    if (!(useMode && o.smode === 'wav')) { const s = playVoice(ctx, fxDest(ctx), e.i, e.v, t0 + e.t, st.pb, o, d, e.lf, st.fx && st.fx.revIn); if (s) st.sched.push(s); }
-    st.vq.push({ when: t0 + e.t, i: e.i, d: d ? d + st.slices[e.i].R : 0, lf: e.lf });
+    if (!(useMode && o.smode === 'wav')) { const s = playVoice(ctx, fxDest(ctx), e.i, e.v, t0 + e.t, st.pb, o, d, e.lf, st.fx && st.fx.revIn, e.x); if (s) st.sched.push(s); }
+    st.vq.push({ when: t0 + e.t, i: e.i, d: d ? d + st.slices[e.i].R : 0, lf: e.lf, x: e.x });
   }
   st.vq.sort((a, b) => a.when - b.when);
 }
@@ -1671,7 +1674,7 @@ function loop() {
   while (st.vq.length && st.vq[0].when <= t) {
     const e = st.vq.shift();
     if (e.intro !== undefined) { const x = srcAt(e.intro); if (x.v3) { x.v3.currentTime = e.intro - x.off; x.v3.play().catch(() => {}); st.visual = { intro: true, el: x.v3 }; } }
-    else { if (st.visual && st.visual.intro && st.visual.el) st.visual.el.pause(); st.visual = { i: e.i, when: e.when, d: e.d || 0, lf: e.lf }; st.cell[e.i] = { when: e.when, d: e.d || 0, lf: e.lf }; flash(e.i); }
+    else { if (st.visual && st.visual.intro && st.visual.el) st.visual.el.pause(); st.visual = { i: e.i, when: e.when, d: e.d || 0, lf: e.lf, x: e.x }; st.cell[e.i] = { when: e.when, d: e.d || 0, lf: e.lf, x: e.x }; flash(e.i); }
   }
   if (st.playing && !st.vq.length && st.visual && !st.visual.intro && t > st.visual.when + 1.5) { st.playing = false; tickStatus(); }
   const c = $('#stage').getContext('2d');
@@ -1687,7 +1690,7 @@ function loop() {
   }
   else if (st.audioOnly) drawAudioStage(c, vis, t);
   else if (vis && vis.intro && vis.el) fitDraw(c, vis.el, st.pw, st.ph);
-  else if (vis && st.slices[vis.i]) { const sl = st.slices[vis.i]; f = frameAt(sl.start + (sl.rv ? slOff(sl, t - vis.when, vis.lf) : Math.max(0, Math.min(sl.vLen, vis.d || 1e9, slOff(sl, t - vis.when, vis.lf))))); }
+  else if (vis && st.slices[vis.i]) { const sl = st.slices[vis.i]; f = frameAt(sl.start + (sl.rv ? slOff(sl, t - vis.when, vis.lf) : Math.max(0, Math.min(Math.max(sl.vLen, vis.x || 0), vis.d || 1e9, slOff(sl, t - vis.when, vis.lf))))); }
   else if (!vis && st.slices[0]) f = frameAt(st.slices[0].start + 0.1);
   if (f) {
     st.vfx = st.vfx || newVfx(); st.vfx.pre = vis && !vis.intro && O().vmode !== 'grid' ? lfFilter(vis.lf, st.pw) : '';
@@ -2335,6 +2338,7 @@ $('#clearTake').onclick = () => { stopAll(); if (!st.take.length && !st.auto.len
 $('#clearAuto').onclick = () => { if (!st.auto.length) return; stopAll(); st.undo = snapTake(); st.auto = []; st.p0 = snapP(); $('#undoBtn').disabled = false; tickStatus(); saveProject(); };
 $('#playBtn').onclick = playTake;
 $('#dmPlayTop').onclick = () => $('#dmPlay').click();
+$('#mutTop').onclick = () => $('#dmMut').click();
 $('#stopBtn').onclick = () => { seq.on = false; stopAll(); };
 $('#undoBtn').onclick = undoTake;
 function undoTake() { if (!st.undo) return; const cur = snapTake(), u = st.undo; st.take = u.take; st.auto = u.auto || []; st.p0 = u.p0 || null; st.undo = cur; drawTake(); tickStatus(); saveProject(); }
@@ -2561,7 +2565,7 @@ function timeline() {
   const o = O(), ev = processed();
   const intro = o.introOn && o.introB > o.introA ? { a: o.introA, len: o.introB - o.introA } : null;
   const off = intro ? intro.len : 0;
-  let end = ev.length ? Math.max(...ev.map(e => e.t + st.slices[e.i].aLen + st.slices[e.i].R)) : 0;
+  let end = ev.length ? Math.max(...ev.map(e => e.t + Math.max(st.slices[e.i].aLen + st.slices[e.i].R, e.x || 0))) : 0;
   const p0 = st.p0 || P, wet = p0.on_echo || p0.on_space || st.auto.some(a => (a.k === 'on_echo' || a.k === 'on_space') && a.v);
   if (wet && ev.length) end += 2.5;
   if (o.smode !== 'slices' && st.soundtrack) end = Math.max(end, st.soundtrack.duration);
@@ -2576,7 +2580,7 @@ async function renderAudio(tl) {
   const chain = await buildChain(oac), at = paramsTimeline(st.p0 || { ...P }, st.auto);
   chain.setOrigin(off, 0); chain.apply(derive(at(-1), o.bpm), 0);
   st.auto.slice().sort((a, b) => a.t - b.t).forEach(e => e.k.startsWith('kill_') ? chain.kill(e.k.slice(5), off + e.t) : chain.apply(derive(at(e.t), o.bpm), off + e.t));
-  if (o.smode !== 'wav') { const stt = {}; for (const e of ev) playVoice(oac, chain.input, e.i, e.v, off + e.t, stt, o, gd(e), e.lf, chain.revIn); }
+  if (o.smode !== 'wav') { const stt = {}; for (const e of ev) playVoice(oac, chain.input, e.i, e.v, off + e.t, stt, o, gd(e), e.lf, chain.revIn, e.x); }
   if (o.smode !== 'slices' && st.soundtrack) { const s = oac.createBufferSource(); s.buffer = st.soundtrack; s.connect(bus); s.start(off); }
   const out = await oac.startRendering();
   let pk = 0; for (let c = 0; c < 2; c++) { const d = out.getChannelData(c); for (let i = 0; i < d.length; i++) pk = Math.max(pk, Math.abs(d[i])); }
@@ -2598,7 +2602,7 @@ function srcTimeAt(T, tl, ptr) {
   if (ptr.k < 0 || ev[ptr.k].t > tt) { const first = ev.length ? st.slices[ev[0].i] : st.slices[0]; return first ? first.start : 0; }
   const e = ev[ptr.k], sl = st.slices[e.i];
   const gl = gd(e) ? gd(e) + sl.R : 1e9; ptr.lf = e.lf;
-  return Math.min(st.dur - 0.02, sl.start + (sl.rv ? slOff(sl, tt - e.t, e.lf) : Math.min(slOff(sl, tt - e.t, e.lf), Math.max(sl.vLen, 0.05), gl)));
+  return Math.min(st.dur - 0.02, sl.start + (sl.rv ? slOff(sl, tt - e.t, e.lf) : Math.min(slOff(sl, tt - e.t, e.lf), Math.max(sl.vLen, 0.05, e.x || 0), gl)));
 }
 
 async function pickEncoder(W, H, fps) {
@@ -2692,7 +2696,7 @@ async function renderMovie() {
       for (; f < N; f++) {
         if (cancelRender) throw new Error('cancel'); if (encErr) throw encErr;
         const T = f / fps, tt = T - tl.off;
-        if (tt >= 0) while (k < tl.ev.length && tl.ev[k].t <= tt) { const e = tl.ev[k++], dd = gd(e); trig[e.i] = { when: e.t, d: dd ? dd + st.slices[e.i].R : 0, lf: e.lf }; }
+        if (tt >= 0) while (k < tl.ev.length && tl.ev[k].t <= tt) { const e = tl.ev[k++], dd = gd(e); trig[e.i] = { when: e.t, d: dd ? dd + st.slices[e.i].R : 0, lf: e.lf, x: e.x }; }
         const mode = tt < 0 ? 'cut' : (vat(tt).vmode || vp0);
         if (mode === 'grid') { lfs[f] = null; drawGrid(rc, W, H, tt, i => trig[i]); cutDrawn = false; }
         else { if (!cutDrawn || Math.abs(srcs[f] - last) > 0.4 / 60) { await seekDraw(srcs[f]); last = srcs[f]; cutDrawn = true; } }
@@ -3160,7 +3164,7 @@ const FILLS = {
   hats: L => { const h = []; for (let i = 0; i < L; i++) h[i] = cell(2, [2, 2, 3, 3, 4, 4][Math.min(5, Math.floor(i / L * 6))]); return { h, o: [] }; },
 };
 const dm = {
-  len: 16, div: 4, grid: {}, lanes: {}, sel: 'k', brush: 'x', swing: 0, human: 0.2, fillEvery: 4, fillType: 'auto', loops: 4,
+  len: 16, div: 4, grid: {}, lanes: {}, sel: 'k', brush: 'x', swing: 0, tail: 0, human: 0.2, fillEvery: 4, fillType: 'auto', loops: 4,
   g: 'Техно', s: 'Берлин', feats: null, locks: {}, str: 0.5,
 };
 LANES.forEach(l => { dm.grid[l.k] = []; dm.lanes[l.k] = { slice: 0, mute: false, vol: 0.85 }; });
@@ -3256,7 +3260,7 @@ const soloAny = () => LANES.some(l => dm.lanes[l.k] && dm.lanes[l.k].solo);
 const laneOn = k => { const ln = dm.lanes[k]; return !!ln && !ln.mute && (!soloAny() || !!ln.solo); };
 function stepHits(n, t0) {   // all hits for absolute step n starting at time t0 → [{t,i,v}]
   const sd = stepDur(), step = n % dm.len, loop = Math.floor(n / dm.len), out = [];
-  const swing = dm.div === 4 && step % 2 === 1 ? dm.swing * sd : 0;
+  const swing = dm.div === 4 && step % 2 === 1 ? dm.swing * sd : 0, cand = [];
   for (const l of LANES) {
     const ln = dm.lanes[l.k]; if (!ln || !laneOn(l.k) || !st.slices[ln.slice]) continue;
     const c = cellAt(l.k, step, loop); if (!c || !c.v) continue;
@@ -3264,8 +3268,23 @@ function stepHits(n, t0) {   // all hits for absolute step n starting at time t0
     const base = t0 + swing + hum(), vel = v => Math.max(1, Math.min(127, Math.round(v * ln.vol * (1 + (Math.random() - 0.5) * dm.human * 0.3))));
     if (c.f) out.push({ t: base - 0.024, i: ln.slice, v: vel(VEL[c.v] * 0.45), lf: dm.laneFx && ln.lf ? ln.lf : null });
     for (let r = 0; r < (c.r || 1); r++) out.push({ t: base + r * sd / (c.r || 1), i: ln.slice, v: vel(VEL[c.v] * (c.r > 1 && r < c.r - 1 ? 0.8 : 1)), d: sd / (c.r || 1) * 0.9, lf: dm.laneFx && ln.lf ? ln.lf : null });
+    if ((c.r || 1) === 1) cand.push(out[out.length - 1]);
+  }
+  if (dm.tail > 0 && cand.length) {   // хвост: последний удар перед паузой звучит дольше, заполняя дырку
+    let best = null, bn = 0;
+    for (const h of cand) { const nl = natLen(h); if (nl > bn) { bn = nl; best = h; } }
+    const gapT = nextHitIn(n) * sd;
+    if (best && gapT - bn > sd * 0.75) best.x = bn + dm.tail * (gapT - bn);
   }
   return out;
+}
+function natLen(h) { const sl = st.slices[h.i], pv = sl.pv ? Math.pow(2, sl.pv / 12) : 1; return sl.aLen * sl.sf / pv * (h.lf && h.lf.dec < 1 ? h.lf.dec : 1) + sl.R; }
+function nextHitIn(n) {   // через сколько шагов следующий удар (любая звучащая дорожка)
+  for (let m = n + 1; m <= n + dm.len * 2; m++) {
+    const step = m % dm.len, loop = Math.floor(m / dm.len);
+    for (const l of LANES) { const ln = dm.lanes[l.k]; if (!ln || !laneOn(l.k) || !st.slices[ln.slice]) continue; const c = cellAt(l.k, step, loop); if (c && c.v) return m - n; }
+  }
+  return dm.len * 2;
 }
 function seqStart(origin) {
   const ctx = ac(); seq.origin = origin; seq.fillCache = {};
@@ -3280,9 +3299,9 @@ function seqTick() {
     const t0 = seq.origin + seq.next * sd;
     for (const h of stepHits(seq.next, t0)) {
       const when = Math.max(ctx.currentTime, h.t);
-      const s = playVoice(ctx, fxDest(ctx), h.i, h.v, when, (seq.vs = seq.vs || {}), O(), gd(h), h.lf, st.fx && st.fx.revIn); if (s) st.sched.push(s);
-      st.vq.push({ when, i: h.i, d: gd(h) ? gd(h) + st.slices[h.i].R : 0, lf: h.lf });
-      if (st.rec && h.t >= st.recStart - 0.03) st.take.push({ t: Math.max(0, h.t - st.recStart), i: h.i, v: h.v, d: h.d, g: 1, lf: h.lf || undefined });
+      const s = playVoice(ctx, fxDest(ctx), h.i, h.v, when, (seq.vs = seq.vs || {}), O(), gd(h), h.lf, st.fx && st.fx.revIn, h.x); if (s) st.sched.push(s);
+      st.vq.push({ when, i: h.i, d: gd(h) ? gd(h) + st.slices[h.i].R : 0, lf: h.lf, x: h.x });
+      if (st.rec && h.t >= st.recStart - 0.03) st.take.push({ t: Math.max(0, h.t - st.recStart), i: h.i, v: h.v, d: h.d, g: 1, lf: h.lf || undefined, x: h.x });
     }
     seq.ui.push({ when: t0, step: seq.next % dm.len });
     seq.next++;
@@ -3463,6 +3482,7 @@ function dmBuild() {
   };
   $('#dmSwing').oninput = e => { dm.swing = +e.target.value / 100; $('#dmSwingV').textContent = Math.round(50 + dm.swing * 50) + '%'; dmSave(); };
   $('#dmHum').oninput = e => { dm.human = +e.target.value / 100; dmSave(); };
+  $('#dmTail').oninput = e => { dm.tail = +e.target.value / 100; $('#dmTailV').textContent = e.target.value + '%'; dmSave(); };
   $('#dmEvery').onchange = e => { dm.fillEvery = +e.target.value; seq.fillCache = {}; dmSave(); };
   $('#dmFill').onchange = e => { dm.fillType = e.target.value; seq.fillCache = {}; dmSave(); };
   $('#dmLoops').onchange = e => { dm.loops = +e.target.value; dmSave(); };
@@ -3615,10 +3635,10 @@ function dmRenderAll() {
   document.querySelectorAll('#dmRules select').forEach(sel => sel.value = (dm.rules || {})[sel.dataset.r] || (ROLE[sel.dataset.r] ? sel.dataset.r : 'p'));
   $('#dmLfx').checked = !!dm.laneFx; dmRenderLfx();
   $('#dmLen').textContent = dm.len + (dm.div === 3 ? ' (трио)' : ''); $('#dmStr').value = Math.round(dm.str * 100);
-  dmRenderGrid(); dmRenderMap(); $('#dmEvery').value = dm.fillEvery; $('#dmFill').value = dm.fillType; $('#dmLoops').value = dm.loops; $('#dmHum').value = Math.round(dm.human * 100); $('#dmSwing').value = Math.round(dm.swing * 100); $('#dmSwingV').textContent = Math.round(50 + dm.swing * 50) + '%'; }
-function dmState() { return { len: dm.len, div: dm.div, grid: dm.grid, lanes: dm.lanes, swing: dm.swing, human: dm.human, fillEvery: dm.fillEvery, fillType: dm.fillType, loops: dm.loops, g: dm.g, s: dm.s, locks: dm.locks, str: dm.str, rules: dm.rules, extra: dm.extra || [], laneFx: !!dm.laneFx }; }
+  dmRenderGrid(); dmRenderMap(); $('#dmEvery').value = dm.fillEvery; $('#dmFill').value = dm.fillType; $('#dmLoops').value = dm.loops; $('#dmHum').value = Math.round(dm.human * 100); $('#dmTail').value = Math.round((dm.tail || 0) * 100); $('#dmTailV').textContent = Math.round((dm.tail || 0) * 100) + '%'; $('#dmSwing').value = Math.round(dm.swing * 100); $('#dmSwingV').textContent = Math.round(50 + dm.swing * 50) + '%'; }
+function dmState() { return { len: dm.len, div: dm.div, grid: dm.grid, lanes: dm.lanes, swing: dm.swing, human: dm.human, fillEvery: dm.fillEvery, fillType: dm.fillType, loops: dm.loops, g: dm.g, s: dm.s, locks: dm.locks, str: dm.str, rules: dm.rules, extra: dm.extra || [], laneFx: !!dm.laneFx, tail: dm.tail || 0 }; }
 function dmSave() { try { localStorage.setItem('vslicer:dm', JSON.stringify(dmState())); } catch (e) {} }
-function dmApply(d) { if (!d || !d.grid) return; d = JSON.parse(JSON.stringify(d)); Object.assign(dm, d); dm.locks = d.locks || {}; dm.str = d.str ?? 0.5; dm.rules = d.rules || {}; dm.extra = d.extra || []; dm.laneFx = !!d.laneFx;
+function dmApply(d) { if (!d || !d.grid) return; d = JSON.parse(JSON.stringify(d)); Object.assign(dm, d); dm.locks = d.locks || {}; dm.str = d.str ?? 0.5; dm.rules = d.rules || {}; dm.extra = d.extra || []; dm.laneFx = !!d.laneFx; dm.tail = d.tail || 0;
   LANES.splice(9); dm.extra.forEach(x => LANES.push({ k: x.k, name: x.name })); LANES.forEach(l => { dm.grid[l.k] = dm.grid[l.k] || []; dm.lanes[l.k] = dm.lanes[l.k] || { slice: 0, mute: false, vol: 0.85 }; });
   if (!LANES.some(l => l.k === dm.sel)) dm.sel = 'k'; dmRenderAll(); }
 try { const d = JSON.parse(localStorage.getItem('vslicer:dm') || 'null'); if (d) dmApply(d); else parsePat(PATTERNS[0]); } catch (e) { parsePat(PATTERNS[0]); }
@@ -3667,6 +3687,7 @@ function bcInit() {
   const mr = document.createElement('div'); mr.id = 'bcMut';
   mr.innerHTML = '<button id="bcMutGo" class="acc">🎲 Мутация</button><button id="bcMutU" title="Назад">↶</button><button id="bcMutR" title="Вперёд">↷</button><button class="lock bclk" data-lock="bpm" title="Замок темпа: мутация не меняет BPM"></button><span class="bclt">темп</span><button class="lock bclk" data-lock="clip" title="Замок нот всех дорожек"></button><span class="bclt">ноты</span>';
   $('.dmbar').appendChild(mr);
+  const tr = $('#dmTailRow'); tr.id = 'bcTail'; $('.dmbar').appendChild(tr);
   $('#bcMutGo').onclick = () => $('#dmMut').click(); $('#bcMutU').onclick = () => $('#dmMutUndo').click(); $('#bcMutR').onclick = () => $('#dmMutRedo').click();
   renderLocks();
   const xb = document.createElement('button'); xb.id = 'bcExport'; xb.title = 'Экспорт'; xb.innerHTML = '<svg viewBox="0 0 24 24"><path d="M12 15V3M7 8l5-5 5 5"/><path d="M4 13v8h16v-8"/></svg>'; xb.onclick = bcExpOpen; $('header').appendChild(xb);
@@ -3775,7 +3796,7 @@ bcInit();
 if (!inHost() && !lostLoad) setTimeout(resumeBtn, 0);
 showTab((() => { let t = 'slice'; try { t = localStorage.getItem('vslicer:tab') || (BC ? 'pads' : 'slice'); } catch (e) {} if (BC && (t === 'midi' || t === 'help')) t = 'settings'; if (!BC && t === 'fx') t = 'slice'; return t; })());
 
-window.__vs = { wsola, resampleLin, bakeSlice, st, sync, dm, seq, autoKit, loadPattern, patternEvents, dmToTake, onMidi, hit, processed, renderMovie, exportFcpxml, autoSlice, writeMidi, parseMidi, writeMov, timeline };
+window.__vs = { wsola, resampleLin, bakeSlice, st, sync, dm, seq, autoKit, loadPattern, patternEvents, dmToTake, onMidi, hit, processed, renderMovie, exportFcpxml, autoSlice, writeMidi, parseMidi, writeMov, timeline, renderAudio };
 </script>
 </body>
 </html>
