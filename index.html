@@ -276,6 +276,7 @@ body.bc #bcTail{order:3;width:100%;display:flex;align-items:center;margin:0;padd
 body.bc #bcMut .bclk{display:flex!important;width:36px;align-items:center;justify-content:center;background:var(--btn);border:0}body.bc #bcMut .bclt{display:flex;align-items:center;font-size:11px;color:var(--mut);padding:0 6px 0 2px;background:var(--btn)}
 body.bc #dmStatus{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:11px;margin:4px 0 0}body.bc #dmStatus b{font-weight:600}
 body.bc-phone .dc,body.bc-phone .dln{height:26px}body.bc-phone #bcLane .dl,body.bc-phone #bcLane .dl>*{height:36px}body.bc-phone #bcMut>button{min-height:36px}
+#outBar{position:fixed;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top) + 50px);z-index:9;display:flex;align-items:center;gap:6px;background:#1d1a1c;border:1px solid var(--acc);padding:6px 6px 6px 12px;max-width:94vw;box-shadow:0 6px 24px #000a}#outBar .ot{display:flex;flex-direction:column;font-weight:700;font-size:14px;min-width:0}#outBar small{font-weight:400;font-size:11px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:46vw}#outBar button{min-height:44px;padding:0 14px;font-size:15px}#outBar #outX{padding:0 12px}
 #resumeBtn{position:relative;z-index:3;display:block;margin:14px auto 0;max-width:90%;min-height:44px;padding:8px 14px;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* меню ⋯ */
 #bcSheet{position:fixed;inset:0;z-index:8;background:#000a;display:none;align-items:flex-end;justify-content:center}
@@ -2367,7 +2368,7 @@ $('#projIn').onchange = async e => { const f = e.target.files[0]; if (!f) return
 $('#midOutBtn').onclick = () => { const ev = processed(); if (!ev.length) return estatus('Дубль пустой.'); save(new Blob([writeMidi(ev)], { type: 'audio/midi' }), baseName() + ' take.mid', 'MIDI дубля сохранён — перетащи в Ableton.'); };
 $('#zipBtn').onclick = exportZip;
 $('#fcpBtn').onclick = exportFcpxml;
-$('#renderBtn').onclick = renderMovie;
+$('#renderBtn').onclick = async () => { if (await prepSave(expName(st.audioOnly ? 'wav' : 'video'))) renderMovie(); };
 
 async function loadSoundtrack(f) {
   try { st.soundtrack = await ac().decodeAudioData(await f.arrayBuffer()); $('#wavName').textContent = f.name + ' · ' + fmt(st.soundtrack.duration); if ($('#smode').value === 'slices') $('#smode').value = 'wav'; }
@@ -2432,7 +2433,7 @@ async function keepAwake(on) {
 try { navigator.storage && navigator.storage.persist && navigator.storage.persist().catch(() => {}); } catch (e) {}
 // последнее открытое видео хранится на телефоне (IndexedDB): после перезапуска — «Продолжить»
 const keepLast = {
-  db() { return new Promise((res, rej) => { const r = indexedDB.open('vslicer', 1); r.onupgradeneeded = () => r.result.createObjectStore('files'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); },
+  db() { return new Promise((res, rej) => { const r = indexedDB.open('vslicer', 2); r.onupgradeneeded = () => { const d = r.result; if (!d.objectStoreNames.contains('files')) d.createObjectStore('files'); if (!d.objectStoreNames.contains('out')) d.createObjectStore('out'); }; r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); },
   meta() { try { return JSON.parse(localStorage.getItem('vslicer:last') || 'null'); } catch (e) { return null; } },
   async put(files) {
     if (inHost() || !window.indexedDB || !files.every(Boolean)) return;
@@ -2460,8 +2461,55 @@ function resumeBtn() {
   b.onclick = async e => { e.preventDefault(); e.stopPropagation(); b.disabled = true; b.textContent = 'Открываю…'; try { const fs = await keepLast.get(); if (fs) await loadVideos(fs, false); else { b.remove(); localStorage.removeItem('vslicer:last'); } } catch (err) { b.remove(); notice('Не открылось', 'Сохранённое видео не прочиталось: ' + escH(err.message || err) + '. Открой его заново.'); } };
 }
 // сохранить на телефоне: «Поделиться» → «Сохранить видео» (в Фото) / «Сохранить в Файлы»
-let pendingShare = null;
-const shareBtn = f => ({ t: '⇪ Сохранить / Поделиться', acc: true, fn: () => navigator.share({ files: [f] }).catch(e => { if (e && e.name !== 'AbortError') download(f, f.name); }) });
+// готовый ролик сразу ложится в память телефона (не пропадёт, если ушёл или вкладка перезагрузилась) и висит плашкой «В Фото», пока не сохранишь
+const outbox = {
+  async op(mode, fn) { const db = await keepLast.db(); try { return await new Promise((res, rej) => { const t = db.transaction('out', mode), r = fn(t.objectStore('out')); t.oncomplete = () => res(r && r.result); t.onerror = () => rej(t.error); t.onabort = () => rej(t.error); }); } finally { db.close(); } },
+  put(f) { return this.op('readwrite', os => os.put({ blob: f.slice(0, f.size, f.type), name: f.name, type: f.type }, 'last')).catch(() => {}); },
+  async get() { try { const o = await this.op('readonly', os => os.get('last')); return o ? new File([o.blob], o.name, { type: o.type }) : null; } catch (e) { return null; } },
+  del() { return this.op('readwrite', os => os.delete('last')).catch(() => {}); },
+};
+let outJust = false;
+const mbOf = n => n < 1e5 ? Math.max(1, Math.round(n / 1e3)) + ' КБ' : (n / 1e6 < 10 ? (n / 1e6).toFixed(1) : Math.round(n / 1e6)) + ' МБ';
+async function shareOut(f) {
+  try { await navigator.share({ files: [f] }); await outbox.del(); outBar(null, '✓ Сохранено'); return true; }
+  catch (e) { if (e && e.name === 'AbortError') return false; if (e && e.name === 'NotAllowedError') return false; download(f, f.name); await outbox.del(); outBar(null); return true; }
+}
+function outBar(f, done) {
+  let b = $('#outBar');
+  if (!f) { if (b) { if (done) { b.innerHTML = `<span class="ot">${done}</span>`; setTimeout(() => b.remove(), 2500); } else b.remove(); } return; }
+  if (!b) { b = document.createElement('div'); b.id = 'outBar'; document.body.appendChild(b); }
+  const vid = /^video/.test(f.type);
+  b.innerHTML = `<span class="ot">✓ ${vid ? 'Ролик' : 'Файл'} готов · ${mbOf(f.size)}<small>${escH(f.name)}</small></span><button class="acc" id="outGo">${vid ? '⇪ В Фото' : '⇪ Сохранить'}</button><button id="outX" title="Убрать">✕</button>`;
+  $('#outGo').onclick = () => shareOut(f);
+  $('#outX').onclick = async () => { await outbox.del(); outBar(null); };
+}
+function outReady(f) {   // сигнал: звук + вибро + уведомление (если приложение на экране «Домой» и разрешено)
+  try { const c = ac(), o = c.createOscillator(), g = c.createGain(); o.frequency.value = 880; g.gain.setValueAtTime(0.2, c.currentTime); g.gain.exponentialRampToValueAtTime(0.001, c.currentTime + 0.5); o.connect(g); g.connect(c.destination); o.start(); o.stop(c.currentTime + 0.5); } catch (e) {}
+  try { navigator.vibrate && navigator.vibrate([150, 80, 150]); } catch (e) {}
+  try { if (window.Notification && Notification.permission === 'granted' && document.hidden) { const t = 'Ролик готов — нажми «В Фото»'; navigator.serviceWorker && navigator.serviceWorker.ready ? navigator.serviceWorker.ready.then(r => r.showNotification('beatChop', { body: t })).catch(() => new Notification('beatChop', { body: t })) : new Notification('beatChop', { body: t }); } } catch (e) {}
+  outBar(f);
+  if (navigator.userActivation && navigator.userActivation.isActive) shareOut(f);   // сборка была быстрой — касание ещё «живое», окно сохранения сразу
+}
+// заранее (по нажатию «Экспорт»): на компе — выбрать файл/папку; на телефоне — разрешить уведомление
+const canPick = () => !!window.showSaveFilePicker && window.top === window && !IOS && !window.__bcOn && !inHost() && !IN_CLAUDE;
+const TYPES = { mp4: ['Видео MP4', 'video/mp4'], mov: ['Видео MOV', 'video/quicktime'], wav: ['Звук WAV', 'audio/wav'], mid: ['MIDI', 'audio/midi'] };
+async function prepSave(name) {
+  st.saveTo = null;
+  if ((IOS || window.__bcOn) && window.Notification && Notification.permission === 'default') Notification.requestPermission().catch(() => {});
+  if (!canPick()) return true;
+  const ext = name.split('.').pop(), t = TYPES[ext];
+  try { st.saveTo = await showSaveFilePicker({ suggestedName: name, types: t ? [{ description: t[0], accept: { [t[1]]: ['.' + ext] } }] : undefined }); return true; }
+  catch (e) { return e && e.name === 'AbortError' ? false : true; }
+}
+function saveDest(fmt) {
+  if (inHost()) return 'папка «Фильмы → Video Slicer»';
+  if (DESK && DESK.fs) return 'папка «Фильмы → Video Slicer»';
+  if (IN_CLAUDE) return 'через окно сохранения Claude';
+  if ((IOS || window.__bcOn) && navigator.canShare) return fmt === 'video' ? 'в Фото: когда соберётся — звук и кнопка «⇪ В Фото» (одно касание, так требует iPhone). Ролик не пропадёт, даже если уйдёшь' : 'кнопка «⇪ Сохранить» → «Сохранить в Файлы»';
+  if (canPick()) return 'выберешь папку и имя сразу после «Экспорт»';
+  return 'папка «Загрузки» — сохранится само';
+}
+const expName = fmtK => { const ext = fmtK === 'video' ? (wantMp4() ? 'mp4' : 'mov') : fmtK; return `${baseName()} (${st.expTag || dm.g + ' ' + dm.s} ${Math.round(O().bpm * 10) / 10} BPM).${ext}`.replace(/[\/:*?"<>|]/g, ''); };
 function download(blob, name) {
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
   document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
@@ -2471,7 +2519,13 @@ const escH = x => String(x).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;
 let DESK = null, DL = null;
 const IN_CLAUDE = !!(window.claude && window.claude.use);
 async function save(blob, name, okMsg) {
+  outJust = false;
   if (inHost()) return hostSave(blob, name, okMsg);
+  if (st.saveTo) {
+    const h = st.saveTo; st.saveTo = null;
+    try { const w = await h.createWritable(); await w.write(blob); await w.close(); estatus((okMsg ? okMsg + '<br>' : '') + `Сохранено: <b>${escH(h.name)}</b> · ${mbOf(blob.size)}`); return h.name; }
+    catch (e) { estatus('Не смог записать в выбранный файл (' + escH(e.message) + ') — кладу в «Загрузки».'); }
+  }
   if (DESK && DESK.fs) {
     try {
       const dir = '~/Movies/Video Slicer'; let path = dir + '/' + name;
@@ -2494,7 +2548,7 @@ async function save(blob, name, okMsg) {
   }
   if ((IOS || window.__bcOn) && navigator.canShare) {
     const f = new File([blob], name, { type: blob.type || 'application/octet-stream' });
-    try { if (navigator.canShare({ files: [f] })) { pendingShare = f; setTimeout(() => { if (pendingShare === f) notice('Готово', `<b>${escH(name)}</b>`); }, 0); if (okMsg) estatus(okMsg); return name; } } catch (e) {}
+    try { if (navigator.canShare({ files: [f] })) { await outbox.put(f); outJust = true; outReady(f); if (okMsg) estatus(okMsg); return name; } } catch (e) {}
   }
   download(blob, name); if (okMsg) estatus(okMsg); return true;
 }
@@ -2537,7 +2591,6 @@ let cancelRender = false;
 $('#ovCancel').onclick = () => cancelRender = true;
 function notice(title, html, btns = []) {
   if (window.host && host.quiet && /готов/i.test(title)) return;
-  if (pendingShare) { const f = pendingShare; pendingShare = null; btns = [shareBtn(f)].concat(btns); html = html.replace('Файл в «Загрузках».', '') + '<br>Нажми <b>«Сохранить»</b> → <b>' + (/^video/.test(f.type) ? '«Сохранить видео»</b> — ролик ляжет в Фото.' : '«Сохранить в Файлы»</b>.'); }
   $('#nTitle').textContent = title; $('#nBody').innerHTML = html;
   const box = $('#nBtns'); box.innerHTML = '';
   btns.concat([{ t: 'OK', acc: !btns.length }]).forEach(b => { const e = document.createElement('button'); e.textContent = b.t; if (b.acc) e.className = 'acc'; e.onclick = async () => { if (b.fn) await b.fn(); $('#notice').style.display = 'none'; }; box.appendChild(e); });
@@ -2557,7 +2610,7 @@ window.addEventListener('unhandledrejection', e => notice('Что-то слом�
 function overlay(on, title) {
   $('#overlay').style.display = on ? 'flex' : 'none'; if (title) $('#ovTitle').textContent = title;
   keepAwake(on); keepAwake.left = false;
-  if (on && (IOS || window.__bcOn) && !$('#ovHint')) { const h = document.createElement('div'); h.id = 'ovHint'; h.className = 'hint'; h.style.cssText = 'display:block;margin:6px 0 0;font-size:12px'; h.textContent = 'Не сворачивай приложение и не блокируй экран, пока идёт сборка.'; $('#ovText').after(h); }
+  if (on && (IOS || window.__bcOn) && !$('#ovHint')) { const h = document.createElement('div'); h.id = 'ovHint'; h.className = 'hint'; h.style.cssText = 'display:block;margin:6px 0 0;font-size:12px'; h.textContent = 'Экран не погаснет — можно положить телефон. Если свернёшь, сборка встанет на паузу и продолжится, когда вернёшься.'; $('#ovText').after(h); }
 }
 function progress(p, txt) { $('#bar').classList.toggle('busy', p < 0); if (p >= 0) $('#bar div').style.width = (p * 100).toFixed(1) + '%'; if (txt) $('#ovText').innerHTML = txt; }
 
@@ -2623,7 +2676,7 @@ async function renderWav() {
     w(0, 'RIFF'); dv.setUint32(4, 36 + n, true); w(8, 'WAVE'); w(12, 'fmt '); dv.setUint32(16, 16, true); dv.setUint16(20, 1, true); dv.setUint16(22, 2, true);
     dv.setUint32(24, SR, true); dv.setUint32(28, SR * 4, true); dv.setUint16(32, 4, true); dv.setUint16(34, 16, true); w(36, 'data'); dv.setUint32(40, n, true);
     const fname = `${baseName()} (${st.expTag || dm.g + ' ' + dm.s} ${Math.round(tl.o.bpm * 10) / 10} BPM).wav`.replace(/[\/:*?"<>|]/g, ''), ok = await save(new Blob([hd, a.pcm], { type: 'audio/wav' }), fname, `Готово: ${fmt(tl.total)}.`);
-    overlay(false); if (ok) notice('Звук готов', `<b>${escH(typeof ok === 'string' ? ok : fname)}</b> · ${fmt(tl.total)}.`);
+    overlay(false); if (ok && !outJust && !IN_CLAUDE) notice('Звук готов', `<b>${escH(typeof ok === 'string' ? ok : fname)}</b> · ${fmt(tl.total)}.`);
   } catch (e) { console.error(e); overlay(false); notice('Не получилось собрать звук', 'Ошибка: <b>' + escH(e.message || String(e)) + '</b>.'); }
   overlay(false);
 }
@@ -2638,7 +2691,7 @@ async function renderMovie() {
   stopAll(); cancelRender = false; overlay(true, 'Собираю видео…'); progress(-1, 'Шаг 1 из 3 · считаю звук…');
   try {
     const fps = tl.o.fps;
-    let W = st.vw, H = st.vh; const sc = Math.min(1, (inHost() ? 720 : 1080) / Math.min(W, H)); /* кодировщик WebKit молча не берёт больше ~720p */ W = Math.round(W * sc / 2) * 2; H = Math.round(H * sc / 2) * 2;
+    let W = st.vw, H = st.vh; const sc = Math.min(1, Math.min(inHost() ? 720 : 1080, st.expMax || 1080) / Math.min(W, H)); /* кодировщик WebKit молча не берёт больше ~720p */ W = Math.round(W * sc / 2) * 2; H = Math.round(H * sc / 2) * 2;
     const vp0 = (st.p0 && st.p0.vmode) || tl.o.vmode, vSw = st.auto.filter(a => a.k === 'vmode');
     const anyGrid = vp0 === 'grid' || vSw.some(a => a.v === 'grid'), mixed = vSw.length > 0;
     if (anyGrid) [W, H] = gridDims(W, H);
@@ -2754,7 +2807,7 @@ async function renderMovie() {
     const mov = writeMov({ W, H, fps, avcC, samples, pcm: audio.pcm, aFrames: audio.frames, mp4, aac });
     const fname = `${baseName()} (${st.expTag || dm.g + ' ' + dm.s} ${Math.round(tl.o.bpm * 10) / 10} BPM).${mp4 ? 'mp4' : 'mov'}`.replace(/[\/:*?"<>|]/g, ''), ok = await save(new Blob([mov], { type: mp4 ? 'video/mp4' : 'video/quicktime' }), fname, `Готово: ${fmt(tl.total)} · ${W}×${H} ${fps} к/с.`);
     overlay(false);
-    if (ok) notice('Видео готово', `<b>${escH(typeof ok === 'string' ? ok : fname)}</b> · ${fmt(tl.total)} · ${W}×${H}, ${fps} к/с.<br>` + (DESK && DESK.fs ? 'Лежит в папке «Фильмы → Video Slicer», Finder открыт.' : 'Файл в «Загрузках».'));
+    if (ok && !outJust && !IN_CLAUDE) notice('Видео готово', `<b>${escH(typeof ok === 'string' ? ok : fname)}</b> · ${fmt(tl.total)} · ${W}×${H}, ${fps} к/с.<br>` + (DESK && DESK.fs ? 'Лежит в папке «Фильмы → Video Slicer», Finder открыт.' : canPick() ? 'Сохранено туда, куда ты выбрал.' : 'Файл в «Загрузках».'));
   } catch (e) {
     if (e.message === 'cancel') estatus('Сборка отменена.');
     else { console.error(e); overlay(false); notice('Не получилось собрать видео', 'Ошибка: <b>' + escH(e.message || String(e)) + '</b>. Напиши мне этот текст — поправлю.'); }
@@ -3701,7 +3754,7 @@ function bcInit() {
   bcPlace(); addEventListener('resize', bcPlace); addEventListener('orientationchange', () => setTimeout(bcPlace, 300));
 }
 // ---- Экспорт: дубль или паттерн драм-машины ×1/2/4/8 → видео / звук / MIDI ----
-const ex = { what: 'take', n: 2, fmt: 'video' };
+const ex = { what: 'take', n: 2, fmt: 'video', sz: 1080 };
 function bcExpSwap() {                         // подставить паттерн вместо дубля на время экспорта
   const keep = { take: st.take, auto: st.auto, p0: st.p0, expTag: st.expTag };
   if (ex.what === 'pat') { st.take = patternEvents(ex.n, 0); st.auto = []; st.p0 = snapP(); st.expTag = `${dm.g} ${dm.s} ×${ex.n}`; }
@@ -3714,13 +3767,13 @@ function bcExpInfo() {
     const tl = timeline(), d = tl.ev.length || tl.intro ? tl.total : 0;
     if (!d) txt = ex.what === 'take' ? 'Дубль пустой — нажми ● и сыграй, или выбери «Паттерн».' : 'Паттерн пустой.';
     else if (ex.fmt === 'video') {
-      let W = st.vw, H = st.vh; const k = Math.min(1, 1080 / Math.min(W, H)); W = Math.round(W * k / 2) * 2; H = Math.round(H * k / 2) * 2;
+      let W = st.vw, H = st.vh; const k = Math.min(1, ex.sz / Math.min(W, H)); W = Math.round(W * k / 2) * 2; H = Math.round(H * k / 2) * 2;
       const mb = (W * H * tl.o.fps * 0.12 / 8 + 24000) * d / 1e6;
       txt = `${fmt(d)} · ${W}×${H} · ${tl.o.fps} к/с · ≈ ${mb < 10 ? mb.toFixed(1) : Math.round(mb)} МБ · .mp4`;
     } else if (ex.fmt === 'wav') txt = `${fmt(d)} · звук WAV · ≈ ${(d * SR * 4 / 1e6).toFixed(1)} МБ`;
     else txt = `${fmt(d)} · ${tl.ev.length} нот · MIDI для Ableton`;
   } finally { back(); }
-  $('#exInfo').textContent = txt;
+  $('#exInfo').textContent = txt; $('#exDest').textContent = 'Куда: ' + saveDest(ex.fmt);
 }
 function bcExpOpen() {
   let sh = $('#bcExp');
@@ -3729,16 +3782,19 @@ function bcExpOpen() {
     sh.innerHTML = `<div class="box"><div class="gl">Экспорт — что</div><div class="seg wide" id="exWhat"><button data-v="take">Дубль</button><button data-v="pat">Паттерн</button></div>
       <div id="exPass"><div class="gl">Сколько раз проиграть паттерн</div><div class="seg wide" id="exN"><button data-v="1">×1</button><button data-v="2">×2</button><button data-v="4">×4</button><button data-v="8">×8</button></div></div>
       <div class="gl">Формат</div><div class="seg wide" id="exFmt"><button data-v="video">Видео</button><button data-v="wav">Звук</button><button data-v="mid">MIDI</button></div>
-      <div class="status" id="exInfo"></div>
+      <div id="exSzBox"><div class="gl">Размер видео</div><div class="seg wide" id="exSz"><button data-v="1080">1080p</button><button data-v="720">720p</button><button data-v="480">480p</button><button data-v="360">360p</button></div></div>
+      <div class="status" id="exInfo"></div><div class="status" id="exDest"></div>
       <div class="row" style="justify-content:flex-end;margin-bottom:0"><button id="exCancel">Отмена</button><button id="exGo" class="acc">Экспорт</button></div></div>`;
     document.body.appendChild(sh);
     const seg = (id, key, conv = x => x) => $(id).querySelectorAll('button').forEach(b => b.onclick = () => { ex[key] = conv(b.dataset.v); bcExpSync(); });
-    seg('#exWhat', 'what'); seg('#exN', 'n', Number); seg('#exFmt', 'fmt');
+    seg('#exWhat', 'what'); seg('#exN', 'n', Number); seg('#exFmt', 'fmt'); seg('#exSz', 'sz', Number);
     sh.addEventListener('click', e => { if (e.target === sh || e.target.id === 'exCancel') sh.classList.remove('on'); });
     $('#exGo').onclick = async () => {
-      sh.classList.remove('on'); const back = bcExpSwap();
+      const back = bcExpSwap();
       try {
-        if (ex.fmt === 'video') await renderMovie();
+        if (!(await prepSave(expName(ex.fmt)))) return;
+        sh.classList.remove('on');
+        if (ex.fmt === 'video') { st.expMax = ex.sz; try { await renderMovie(); } finally { st.expMax = 0; } }
         else if (ex.fmt === 'wav') await renderWav();
         else { const ev = processed(); if (ev.length) await save(new Blob([writeMidi(ev)], { type: 'audio/midi' }), `${baseName()} (${st.expTag}).mid`.replace(/[\/:*?"<>|]/g, ''), 'MIDI готов.'); }
       } finally { back(); }
@@ -3750,7 +3806,12 @@ function bcExpOpen() {
 }
 function bcExpSync() {
   const on = (id, v) => $(id).querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === String(v)));
-  on('#exWhat', ex.what); on('#exN', ex.n); on('#exFmt', ex.fmt);
+  const src = Math.min(st.vw || 1080, st.vh || 1080);   // больше исходника не бывает: лишние размеры гаснут, «исходник» — самый большой
+  $('#exSz').querySelectorAll('button').forEach(b => { const v = +b.dataset.v; b.disabled = v > src && v !== 360; b.textContent = v + 'p'; });
+  if (ex.sz > src) ex.sz = [1080, 720, 480, 360].find(v => v <= src) || 360;
+  const top = [...$('#exSz').querySelectorAll('button')].find(b => !b.disabled); if (top && src < 1080 && +top.dataset.v >= src) top.textContent = Math.round(src) + 'p · исходник';
+  on('#exWhat', ex.what); on('#exN', ex.n); on('#exFmt', ex.fmt); on('#exSz', ex.sz);
+  $('#exSzBox').classList.toggle('bcOff', ex.fmt !== 'video');
   $('#exPass').classList.toggle('bcOff', ex.what !== 'pat');
   $('#exFmt [data-v=video]').disabled = !!st.audioOnly;
   bcExpInfo();
@@ -3794,6 +3855,7 @@ function bcPlace() {
 }
 bcInit();
 if (!inHost() && !lostLoad) setTimeout(resumeBtn, 0);
+if (!inHost() && window.indexedDB) outbox.get().then(f => f && outBar(f));
 showTab((() => { let t = 'slice'; try { t = localStorage.getItem('vslicer:tab') || (BC ? 'pads' : 'slice'); } catch (e) {} if (BC && (t === 'midi' || t === 'help')) t = 'settings'; if (!BC && t === 'fx') t = 'slice'; return t; })());
 
 window.__vs = { wsola, resampleLin, bakeSlice, st, sync, dm, seq, autoKit, loadPattern, patternEvents, dmToTake, onMidi, hit, processed, renderMovie, exportFcpxml, autoSlice, writeMidi, parseMidi, writeMov, timeline, renderAudio };
