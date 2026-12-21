@@ -276,6 +276,20 @@ body.bc #bcTail{order:3;width:100%;display:flex;align-items:center;margin:0;padd
 body.bc #bcMut .bclk{display:flex!important;width:36px;align-items:center;justify-content:center;background:var(--btn);border:0}body.bc #bcMut .bclt{display:flex;align-items:center;font-size:11px;color:var(--mut);padding:0 6px 0 2px;background:var(--btn)}
 body.bc #dmStatus{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:11px;margin:4px 0 0}body.bc #dmStatus b{font-weight:600}
 body.bc-phone .dc,body.bc-phone .dln{height:26px}body.bc-phone #bcLane .dl,body.bc-phone #bcLane .dl>*{height:36px}body.bc-phone #bcMut>button{min-height:36px}
+body.bc #stopBtn,body.bc #undoBtn,body.bc #playBtn,body.bc #dmPlay,body.bc .bcGone{display:none!important}
+body.bc header svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+body.bc header .tgroup #recBtn{margin-right:2px}body.bc header .tgroup #bcTakePlay{color:var(--acc);margin-right:14px}body.bc header .tgroup #bcTakePlay.on{background:var(--acc);color:#111}
+body.bc header .tgroup #recBtn:not(:has(+ #bcTakePlay:not(.bcGone))){margin-right:16px}
+body.bc header .tgroup #dmPlayTop{color:var(--txt)}body.bc header .tgroup #dmPlayTop.on{background:var(--acc);color:#111}
+body.bc header .tgroup #bcUndo,body.bc header .tgroup #bcRedo{width:36px;min-width:36px;color:var(--mut)}body.bc header .tgroup #bcUndo:disabled{opacity:.3}
+body.bc.bc-phone .bpmbox>span{display:none}body.bc.bc-phone .bpmbox{padding:0 4px}body.bc.bc-phone .bpmbox input{width:48px}
+body.bc #bcTakeBar{position:relative}body.bc #bcTakeBar #take{height:20px!important}body.bc #bcTakeBar #tstatus{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:transparent;font-size:10px;color:var(--mut);pointer-events:none;white-space:nowrap;overflow:hidden;text-shadow:0 0 3px #000}
+body.bc #dmBrush button,body.bc #dmClear{min-height:34px!important;height:34px;padding:0!important;display:flex;align-items:center;justify-content:center}
+body.bc #dmBrush svg,body.bc #dmClear svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+body.bc #dmBrush button.on{background:#3a2a31!important;box-shadow:inset 0 -3px 0 var(--acc)}body.bc #dmClear{flex:none!important;width:44px;color:var(--mut)}
+body.bc #bcMut{gap:1px;order:4!important}body.bc #bcMut .bclk,body.bc #bcMut .bclt{height:32px}body.bc #bcMut .bclt{padding-right:8px}
+body.bc #bcMut #bcTail{order:0;flex:1;width:auto;padding:0 8px;height:32px;margin:0}body.bc #bcTail label{font-size:11px;color:var(--mut)}
+body.bc #bcLane .dl,body.bc #bcLane .dl>*{height:34px!important}body.bc #bcLane .ps{height:28px}body.bc #bcPgs button,body.bc #bcPgs .bcLen{min-height:28px!important;height:28px}
 #outBar{position:fixed;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top) + 50px);z-index:9;display:flex;align-items:center;gap:6px;background:#1d1a1c;border:1px solid var(--acc);padding:6px 6px 6px 12px;max-width:94vw;box-shadow:0 6px 24px #000a}#outBar .ot{display:flex;flex-direction:column;font-weight:700;font-size:14px;min-width:0}#outBar small{font-weight:400;font-size:11px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:46vw}#outBar button{min-height:44px;padding:0 14px;font-size:15px}#outBar #outX{padding:0 12px}
 #resumeBtn{position:relative;z-index:3;display:block;margin:14px auto 0;max-width:90%;min-height:44px;padding:8px 14px;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* меню ⋯ */
@@ -3724,8 +3738,8 @@ function bcInit() {
   b.insertBefore(nav, $('main').nextSibling);
   // дубль: ▶ | полоса дубля | ⌫ в одну строку под видео
   const tb = document.createElement('div'); tb.id = 'bcTakeBar'; $('#take').before(tb);
-  tb.append($('#playBtn'), $('#take'), $('#clearTake'));
-  $('#playBtn').title = 'Играть дубль'; $('#clearTake').textContent = '⌫'; $('#clearTake').title = 'Очистить дубль';
+  tb.append($('#take'), $('#tstatus')); $('#playBtn').classList.add('hidden');
+  $('#clearTake').textContent = 'Очистить дубль'; $('#clearTake').classList.remove('small');
   // Монтаж / Сетка — во вкладку «Ролик»
   const vrow = $('#vmodeSeg').parentNode; $('[data-pane=film]').prepend(vrow); vrow.style.justifyContent = 'flex-start';
   // меню ⋯ : файлы, метроном/отсчёт/оверданб, сброс автоматизации
@@ -3733,15 +3747,15 @@ function bcInit() {
   sh.innerHTML = '<div class="box"><div class="gl">Видео</div><div class="row" id="bcFiles"></div><div class="gl">Запись</div><div class="row" id="bcTog"></div><div class="gl">Дубль</div><div class="row" id="bcTake"></div><div class="row" style="justify-content:space-between;margin-bottom:0"><span id="bcName"></span><button id="bcClose" class="acc">Готово</button></div></div>';
   b.appendChild(sh);
   ['#openVid', '#addVid', '#installBtn'].forEach(q => $(q) && $('#bcFiles').appendChild($(q)));
-  $('#bcTog').appendChild($('header .toggles')); $('#bcTake').appendChild($('#clearAuto')); $('#bcName').appendChild($('#fname'));
+  $('#bcTog').appendChild($('header .toggles')); $('#bcTake').append($('#clearTake'), $('#clearAuto')); $('#bcName').appendChild($('#fname'));
   $('#clearAuto').classList.remove('small');
   document.querySelectorAll('aside .stick > .row').forEach(r => { if (!r.children.length) r.remove(); });
   // мутация и замок темпа — прямо на странице «Сетка»
   const mr = document.createElement('div'); mr.id = 'bcMut';
-  mr.innerHTML = '<button id="bcMutGo" class="acc">🎲 Мутация</button><button id="bcMutU" title="Назад">↶</button><button id="bcMutR" title="Вперёд">↷</button><button class="lock bclk" data-lock="bpm" title="Замок темпа: мутация не меняет BPM"></button><span class="bclt">темп</span><button class="lock bclk" data-lock="clip" title="Замок нот всех дорожек"></button><span class="bclt">ноты</span>';
+  mr.innerHTML = '<button class="lock bclk" data-lock="bpm" title="Замок темпа: мутация не меняет BPM"></button><span class="bclt">темп</span><button class="lock bclk" data-lock="clip" title="Замок нот всех дорожек"></button><span class="bclt">ноты</span>';
   $('.dmbar').appendChild(mr);
-  const tr = $('#dmTailRow'); tr.id = 'bcTail'; $('.dmbar').appendChild(tr);
-  $('#bcMutGo').onclick = () => $('#dmMut').click(); $('#bcMutU').onclick = () => $('#dmMutUndo').click(); $('#bcMutR').onclick = () => $('#dmMutRedo').click();
+  const tr = $('#dmTailRow'); tr.id = 'bcTail'; mr.appendChild(tr); tr.querySelector('label').firstChild.textContent = 'хвост ';
+  bcIcons();
   renderLocks();
   const xb = document.createElement('button'); xb.id = 'bcExport'; xb.title = 'Экспорт'; xb.innerHTML = '<svg viewBox="0 0 24 24"><path d="M12 15V3M7 8l5-5 5 5"/><path d="M4 13v8h16v-8"/></svg>'; xb.onclick = bcExpOpen; $('header').appendChild(xb);
   const mb = document.createElement('button'); mb.id = 'bcMenu'; mb.textContent = '⋯'; mb.title = 'Меню'; mb.onclick = () => sh.classList.add('on'); $('header').appendChild(mb);
@@ -3752,6 +3766,44 @@ function bcInit() {
   $('#addIn').classList.remove('hidden'); $('#addIn').classList.add('bcAway');
   const d = $('#drop'); d.firstChild.textContent = '＋ Открыть видео'; d.querySelector('span').textContent = 'или звук · .mov .mp4 .wav .mp3';
   bcPlace(); addEventListener('resize', bcPlace); addEventListener('orientationchange', () => setTimeout(bcPlace, 300));
+}
+// ---- телефон: шапка как в Ableton Note — ● отдельно, ▶ сам становится ■, ↶ ↷ на всё; кисти и «очистить» значками ----
+const SV = (b, vb = '0 0 24 24') => `<svg viewBox="${vb}" aria-hidden="true">${b}</svg>`;
+const IK = {
+  play: '<path d="M7 4.5v15l12-7.5z" fill="currentColor" stroke="none"/>', stop: '<rect x="6" y="6" width="12" height="12" fill="currentColor" stroke="none"/>',
+  undo: '<path d="M9 7H4V2"/><path d="M4.5 7A8 8 0 1 1 6 17.5"/>', redo: '<path d="M15 7h5V2"/><path d="M19.5 7A8 8 0 1 0 18 17.5"/>',
+  take: '<circle cx="6" cy="12" r="3.2" fill="currentColor" stroke="none"/><path d="M12 6v12l9-6z" fill="currentColor" stroke="none"/>',
+  broom: '<path d="M14.5 3.5l-4 8"/><path d="M6.5 11.5h8l2.5 9h-13z"/><path d="M8 15.5l-1 5M11 15.5v5M14 15.5l1 5"/>',
+  hit: '<rect x="6" y="6" width="12" height="12" fill="#c9607f" stroke="none"/>', acc: '<rect x="5" y="5" width="14" height="14" fill="#f4b3c6" stroke="none"/>', gh: '<rect x="7.5" y="7.5" width="9" height="9" fill="#6b3d4c" stroke="none"/>',
+  flam: '<rect x="3" y="10" width="5" height="5" fill="#6b3d4c" stroke="none"/><rect x="10" y="6" width="11" height="11" fill="#c9607f" stroke="none"/>',
+  r2: '<rect x="5" y="6" width="5" height="12" fill="#c9607f" stroke="none"/><rect x="14" y="6" width="5" height="12" fill="#c9607f" stroke="none"/>',
+  r3: '<rect x="3.5" y="6" width="4" height="12" fill="#c9607f" stroke="none"/><rect x="10" y="6" width="4" height="12" fill="#c9607f" stroke="none"/><rect x="16.5" y="6" width="4" height="12" fill="#c9607f" stroke="none"/>',
+  r4: '<rect x="3" y="6" width="3" height="12" fill="#c9607f" stroke="none"/><rect x="8" y="6" width="3" height="12" fill="#c9607f" stroke="none"/><rect x="13" y="6" width="3" height="12" fill="#c9607f" stroke="none"/><rect x="18" y="6" width="3" height="12" fill="#c9607f" stroke="none"/>',
+  erase: '<path d="M14 4l6 6-9 9H6l-3-3z"/><path d="M9 9l6 6"/><path d="M11 20h9"/>',
+};
+function bcIcons() {
+  const BR = { x: ['hit', 'Удар'], X: ['acc', 'Акцент'], o: ['gh', 'Призрак (тихо)'], f: ['flam', 'Флэм'], 2: ['r2', 'Рэтчет ×2'], 3: ['r3', 'Рэтчет ×3'], 4: ['r4', 'Рэтчет ×4'], e: ['erase', 'Ластик'] };
+  $('#dmBrush').querySelectorAll('button[data-b]').forEach(b => { const [k, t] = BR[b.dataset.b]; b.innerHTML = SV(IK[k]); b.title = t; b.setAttribute('aria-label', t); });
+  const c = $('#dmClear'); c.innerHTML = SV(IK.broom); c.title = c.ariaLabel = 'Очистить сетку'; $('#dmBrush').appendChild(c);
+  // шапка: ● [▶дубль] · ▶/■ ↶ ↷ 🎲
+  const g = $('header .tgroup'), tp = document.createElement('button'); tp.id = 'bcTakePlay'; tp.title = 'Играть записанный дубль'; tp.innerHTML = SV(IK.take);
+  $('#recBtn').after(tp); tp.onclick = () => (st.playing ? $('#stopBtn').click() : playTake());
+  const u = document.createElement('button'), r = document.createElement('button'); u.id = 'bcUndo'; r.id = 'bcRedo'; u.title = 'Отменить'; r.title = 'Вернуть'; u.innerHTML = SV(IK.undo); r.innerHTML = SV(IK.redo);
+  $('#undoBtn').after(u, r); $('#undoBtn').classList.add('hidden'); $('#stopBtn').classList.add('hidden');
+  const P = $('#dmPlayTop'); P.innerHTML = SV(IK.play); P.title = 'Играть / стоп (Пробел)';
+  P.onclick = e => { e.stopImmediatePropagation(); if (seq.timer || st.playing || st.rec) $('#stopBtn').click(); else $('#dmPlay').click(); bcPaint(); };
+  let lastU = st.undo, last = 'take';
+  document.addEventListener('click', e => { if (e.target.closest && e.target.closest('#dmMut,#mutTop')) last = 'mut'; }, true);
+  const mutU = () => mh.i > 0, takeU = () => !$('#undoBtn').disabled;
+  u.onclick = () => { ((last === 'mut' && mutU()) || !takeU()) ? histGo(-1) : $('#undoBtn').click(); bcPaint(); };
+  r.onclick = () => { histGo(1); bcPaint(); };
+  function bcPaint() {
+    if (st.undo !== lastU) { lastU = st.undo; last = 'take'; }
+    const on = !!(seq.timer || st.playing || st.rec); if (P.dataset.on !== String(on)) { P.dataset.on = on; P.innerHTML = SV(on ? IK.stop : IK.play); P.classList.toggle('on', on); }
+    tp.classList.toggle('bcGone', !st.take.length); tp.classList.toggle('on', !!st.playing);
+    u.disabled = !(mutU() || takeU()); r.classList.toggle('bcGone', !(mh.i < mh.list.length - 1)); P.disabled = !st.slices.length;
+  }
+  window.bcPaint = bcPaint; setInterval(bcPaint, 150); bcPaint();
 }
 // ---- Экспорт: дубль или паттерн драм-машины ×1/2/4/8 → видео / звук / MIDI ----
 const ex = { what: 'take', n: 2, fmt: 'video', sz: 1080 };
