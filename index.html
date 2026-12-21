@@ -75,7 +75,7 @@ summary{cursor:pointer;color:var(--mut)}
 .help{color:#bdb8c0;font-size:12px;line-height:1.55}
 .help kbd{background:#2a2a30;border-radius:4px;padding:0 5px;font-size:11px}
 .hidden{display:none!important}
-#vids{position:fixed;left:-10px;top:-10px;width:2px;height:2px;opacity:.01;pointer-events:none;overflow:hidden}
+#vids{position:fixed;left:0;top:0;width:2px;height:2px;opacity:.01;pointer-events:none;overflow:hidden;z-index:0}
 .fxrow{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
 .fx{background:#121215;border:1px solid #2a2a30;border-radius:10px;padding:8px;display:flex;flex-direction:column;align-items:center;gap:6px}
 .fxon{width:100%;padding:9px 4px;border-radius:8px;font-weight:700;letter-spacing:.2px;position:relative}
@@ -277,6 +277,14 @@ body.bc #bcMut .bclk{display:flex!important;width:36px;align-items:center;justif
 body.bc #dmStatus{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:11px;margin:4px 0 0}body.bc #dmStatus b{font-weight:600}
 body.bc-phone .dc,body.bc-phone .dln{height:26px}body.bc-phone #bcLane .dl,body.bc-phone #bcLane .dl>*{height:36px}body.bc-phone #bcMut>button{min-height:36px}
 body.bc #stopBtn,body.bc #undoBtn,body.bc #playBtn,body.bc #dmPlay,body.bc .bcGone{display:none!important}
+body.bc header{padding:0 max(10px, env(safe-area-inset-right)) 0 max(10px, env(safe-area-inset-left))!important}
+body.bc header h1{order:0}body.bc #hL{order:1}body.bc #hC{order:2;margin:0 auto;gap:0!important}body.bc #hR{order:3}body.bc header .bpmbox{order:4}body.bc #bcExport{order:5;margin-left:0!important}body.bc #bcMenu{order:6}
+body.bc header .tgroup:not(#hL):not(#hC):not(#hR){display:none}
+body.bc #hC #recBtn,body.bc #hC #dmPlayTop{width:56px!important;min-width:56px!important;background:#242424!important}
+body.bc #hC #recBtn{margin-right:0!important}body.bc #hC #bcTakePlay{width:30px!important;min-width:30px!important;margin:0!important;background:transparent!important}
+body.bc #hC #dmPlayTop{margin-left:22px}body.bc #hC #dmPlayTop.on{background:var(--acc)!important}
+body.bc #recBtn .rdot{display:block;width:16px;height:16px;border-radius:50%!important;background:var(--rec);margin:auto}body.bc #recBtn.on{background:var(--rec)!important}body.bc #recBtn.on .rdot{background:#fff}
+body.bc #hL button{width:34px!important;min-width:34px!important}body.bc #hL svg{width:19px;height:19px}
 body.bc header svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
 body.bc header .tgroup #recBtn{margin-right:2px}body.bc header .tgroup #bcTakePlay{color:var(--acc);margin-right:14px}body.bc header .tgroup #bcTakePlay.on{background:var(--acc);color:#111}
 body.bc header .tgroup #recBtn:not(:has(+ #bcTakePlay:not(.bcGone))){margin-right:16px}
@@ -290,6 +298,14 @@ body.bc #dmBrush button.on{background:#3a2a31!important;box-shadow:inset 0 -3px 
 body.bc #bcMut{gap:1px;order:4!important}body.bc #bcMut .bclk,body.bc #bcMut .bclt{height:32px}body.bc #bcMut .bclt{padding-right:8px}
 body.bc #bcMut #bcTail{order:0;flex:1;width:auto;padding:0 8px;height:32px;margin:0}body.bc #bcTail label{font-size:11px;color:var(--mut)}
 body.bc #bcLane .dl,body.bc #bcLane .dl>*{height:34px!important}body.bc #bcLane .ps{height:28px}body.bc #bcPgs button,body.bc #bcPgs .bcLen{min-height:28px!important;height:28px}
+body.bc-phone header{min-height:42px}body.bc-phone header .tgroup button,body.bc-phone #bcMenu,body.bc-phone #bcExport{height:42px!important;min-height:42px!important}body.bc-phone #bcMenu,body.bc-phone #bcExport{width:34px!important}body.bc-phone #hR button{width:34px!important;min-width:34px!important}
+body.bc-phone .bpmbox{height:42px;border:0!important}body.bc-phone .bpmbox input{font-size:17px;width:42px;min-height:30px;padding:0 2px;text-align:center}
+body.bc-phone button{min-height:30px;padding:3px 9px;font-size:13px}body.bc-phone button.small,body.bc-phone button.mini,body.bc-phone .seg button{min-height:28px;font-size:11px;padding:2px 8px}
+body.bc-phone select,body.bc-phone input[type=number]{min-height:30px}body.bc-phone .lock{width:28px;height:28px}
+body.bc-phone .pane.panel:not(.hidden){padding:6px 8px;gap:6px}body.bc-phone .row{gap:6px;margin:4px 0}body.bc-phone .grp{padding:4px 0 2px}body.bc-phone .gl{margin-bottom:4px;font-size:10px}
+body.bc-phone #bcSub button{min-height:30px;font-size:10px;padding:0 9px}
+body.bc-phone #tabs button{height:46px;gap:2px;font-size:8px}body.bc-phone #tabs button svg{width:20px;height:20px}
+body.bc-phone .fxon{min-height:30px;font-size:12px}body.bc-phone .knob{width:44px}body.bc-phone .knob svg{width:32px;height:32px}
 #outBar{position:fixed;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top) + 50px);z-index:9;display:flex;align-items:center;gap:6px;background:#1d1a1c;border:1px solid var(--acc);padding:6px 6px 6px 12px;max-width:94vw;box-shadow:0 6px 24px #000a}#outBar .ot{display:flex;flex-direction:column;font-weight:700;font-size:14px;min-width:0}#outBar small{font-weight:400;font-size:11px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:46vw}#outBar button{min-height:44px;padding:0 14px;font-size:15px}#outBar #outX{padding:0 12px}
 #resumeBtn{position:relative;z-index:3;display:block;margin:14px auto 0;max-width:90%;min-height:44px;padding:8px 14px;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* меню ⋯ */
@@ -2755,8 +2771,8 @@ async function renderMovie() {
       if (f % 10 === 0) { const el = (performance.now() - t0) / 1000, eta = el / (f + 1) * (N - f - 1); progress(f / N, `Шаг 2 из 3 · кадр ${f} из ${N} · прошло ${Math.round(el)} с · осталось ~${Math.ceil(eta)} с`); }
     };
     const drain = async () => { while (enc.encodeQueueSize > 6) await new Promise(r => setTimeout(r, 2)); };
-    const canPlay = 'requestVideoFrameCallback' in v;
-    let f = 0, rate = 1;
+    const canPlay = 'requestVideoFrameCallback' in v, RSt = window.__rs = { runs: 0, play: 0, over: 0, stall: 0, short: 0, cache: 0 };
+    let f = 0, rate = 1, dead = 0;   // dead: видео не проигрывается (страница не на экране) — дальше только перемотка, без ожиданий
     if (anyGrid || mixed) {   // grid and/or recorded switches between cut and grid, frame by frame
       const trig = {}, vat = paramsTimeline(st.p0 || snapP(), st.auto); let k = 0, cutDrawn = false;
       const fit = () => fitDraw(rc, v, W, H);
@@ -2779,24 +2795,24 @@ async function renderMovie() {
       let allC = true; for (let q = f; q <= j && allC; q++) allC = fcache.has(fkey(srcs[q]));
       if (allC) {   // этот кусок уже встречался — берём кадры из памяти, без проигрывания видео
         for (let q = f; q <= j; q++) { if (cancelRender) throw new Error('cancel'); if (Math.abs(srcs[q] - last) > 0.4 / 60) { rc.drawImage(fcache.get(fkey(srcs[q])), 0, 0); last = srcs[q]; } emit(q); await drain(); }
-        f = j + 1; continue;
+        RSt.cache += j - f + 1; f = j + 1; continue;
       }
-      if (canPlay && j - f >= 8) {
-        await go(srcs[f]); fitDraw(rc, v, W, H); keep(srcs[f]); emit(f); last = srcs[f];
+      if (canPlay && dead < 2 && j - f >= 8) {
+        RSt.runs++; await go(srcs[f]); fitDraw(rc, v, W, H); keep(srcs[f]); emit(f); last = srcs[f];
         let k = f + 1;
         await new Promise(res => {
           let done = false, stall = null;
           const finish = () => { if (done) return; done = true; clearTimeout(stall); v.pause(); res(); };
-          const arm = () => { clearTimeout(stall); stall = setTimeout(finish, 2500); };
+          const arm = () => { clearTimeout(stall); stall = setTimeout(() => { RSt.stall++; if (k === f + 1) dead++; finish(); }, k === f + 1 ? 1200 : 2500); };
           const cb = async (now, md) => {
             if (done) return;
             const mt = md.mediaTime + voff;
             let over = false;
             while (k <= j && srcs[k] <= mt + 0.006) {
               if (mt - srcs[k] > 0.026) { over = true; break; }        // playback skipped this frame
-              fitDraw(rc, v, W, H); keep(srcs[k]); emit(k); last = srcs[k]; k++;
+              fitDraw(rc, v, W, H); keep(srcs[k]); emit(k); last = srcs[k]; k++; RSt.play++;
             }
-            if (over) { rate = Math.max(0.125, rate / 2); return finish(); }
+            if (over) { RSt.over++; rate = Math.max(0.125, rate / 2); return finish(); }
             if (k > j || cancelRender || v.ended) return finish();
             if (enc.encodeQueueSize > 6) { v.pause(); await drain(); if (done) return; v.play().catch(finish); }
             arm(); v.requestVideoFrameCallback(cb);
@@ -2804,11 +2820,11 @@ async function renderMovie() {
           v.requestVideoFrameCallback(cb); v.playbackRate = rate; arm(); v.play().catch(finish);
         });
         if (k === f + 1) { await seekDraw(srcs[k]); last = srcs[k]; emit(k); await drain(); k++; }
-        else if (rate < 1) rate = Math.min(1, rate * 2);   // прогон прошёл — снова быстрее
+        else { dead = 0; if (rate < 1) rate = Math.min(1, rate * 2); }   // прогон прошёл — снова быстрее
         f = k;   // a skipped frame is fetched by seeking in the next pass
         continue;
       }
-      if (Math.abs(srcs[f] - last) > 0.4 / 60) { await seekDraw(srcs[f]); last = srcs[f]; }
+      RSt.short++; if (Math.abs(srcs[f] - last) > 0.4 / 60) { await seekDraw(srcs[f]); last = srcs[f]; }
       emit(f); await drain(); f++;
     }
     fcache.forEach(b => { b.width = b.height = 0; }); fcache.clear();
@@ -3771,7 +3787,7 @@ function bcInit() {
 const SV = (b, vb = '0 0 24 24') => `<svg viewBox="${vb}" aria-hidden="true">${b}</svg>`;
 const IK = {
   play: '<path d="M7 4.5v15l12-7.5z" fill="currentColor" stroke="none"/>', stop: '<rect x="6" y="6" width="12" height="12" fill="currentColor" stroke="none"/>',
-  undo: '<path d="M9 7H4V2"/><path d="M4.5 7A8 8 0 1 1 6 17.5"/>', redo: '<path d="M15 7h5V2"/><path d="M19.5 7A8 8 0 1 0 18 17.5"/>',
+  undo: '<path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>', redo: '<path d="M15 14l5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/>',
   take: '<circle cx="6" cy="12" r="3.2" fill="currentColor" stroke="none"/><path d="M12 6v12l9-6z" fill="currentColor" stroke="none"/>',
   broom: '<path d="M14.5 3.5l-4 8"/><path d="M6.5 11.5h8l2.5 9h-13z"/><path d="M8 15.5l-1 5M11 15.5v5M14 15.5l1 5"/>',
   hit: '<rect x="6" y="6" width="12" height="12" fill="#c9607f" stroke="none"/>', acc: '<rect x="5" y="5" width="14" height="14" fill="#f4b3c6" stroke="none"/>', gh: '<rect x="7.5" y="7.5" width="9" height="9" fill="#6b3d4c" stroke="none"/>',
@@ -3791,6 +3807,9 @@ function bcIcons() {
   const u = document.createElement('button'), r = document.createElement('button'); u.id = 'bcUndo'; r.id = 'bcRedo'; u.title = 'Отменить'; r.title = 'Вернуть'; u.innerHTML = SV(IK.undo); r.innerHTML = SV(IK.redo);
   $('#undoBtn').after(u, r); $('#undoBtn').classList.add('hidden'); $('#stopBtn').classList.add('hidden');
   const P = $('#dmPlayTop'); P.innerHTML = SV(IK.play); P.title = 'Играть / стоп (Пробел)';
+  const grp = (id, ...els) => { const d = document.createElement('div'); d.id = id; d.className = 'tgroup'; d.append(...els); $('header').appendChild(d); return d; };
+  grp('hL', u, r); grp('hC', $('#recBtn'), tp, P); grp('hR', $('#mutTop'));
+  $('#recBtn').innerHTML = '<span class="rdot"></span>'; $('#recBtn').title = 'Запись';
   P.onclick = e => { e.stopImmediatePropagation(); if (seq.timer || st.playing || st.rec) $('#stopBtn').click(); else $('#dmPlay').click(); bcPaint(); };
   let lastU = st.undo, last = 'take';
   document.addEventListener('click', e => { if (e.target.closest && e.target.closest('#dmMut,#mutTop')) last = 'mut'; }, true);
