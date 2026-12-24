@@ -306,6 +306,35 @@ body.bc-phone .pane.panel:not(.hidden){padding:6px 8px;gap:6px}body.bc-phone .ro
 body.bc-phone #bcSub button{min-height:30px;font-size:10px;padding:0 9px}
 body.bc-phone #tabs button{height:46px;gap:2px;font-size:8px}body.bc-phone #tabs button svg{width:20px;height:20px}
 body.bc-phone .fxon{min-height:30px;font-size:12px}body.bc-phone .knob{width:44px}body.bc-phone .knob svg{width:32px;height:32px}
+body.bc main{align-items:stretch}
+#seZoom{display:flex;gap:1px;align-items:stretch}#seZoom button{min-width:40px}#seZoom .sp{flex:1}
+#bcStrip{flex:0 0 auto;display:none;gap:2px;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+body.bc #bcStrip:not(.bcOff){display:flex}#bcStrip::-webkit-scrollbar{display:none}
+#bcStrip .mp{position:relative;flex:0 0 48px;height:48px;overflow:hidden;background:#262626;border-top:3px solid var(--c);opacity:.6;cursor:pointer;user-select:none;-webkit-user-select:none}
+#bcStrip .mp canvas{width:100%;height:100%;display:block;pointer-events:none}
+#bcStrip .mp b{position:absolute;left:0;bottom:0;padding:0 4px;font-size:11px;line-height:15px;background:#000b;color:#fff}
+#bcStrip .mp.on{opacity:1;flex-basis:62px;box-shadow:inset 0 0 0 2px #fff}#bcStrip .mp.on::after{content:'';position:absolute;inset:0;box-shadow:inset 0 0 0 2px #fff}
+#bcStrip .mp.on b{background:#fff;color:#000}
+body.bc .pad.sel::after{content:'';position:absolute;inset:0;box-shadow:inset 0 0 0 2px #fff;pointer-events:none}
+body.bc #seWave{height:96px;cursor:default}body.bc-pad #seWave{height:150px}
+/* видео на весь экран */
+body.bc #stageWrap{position:relative}
+.fsb{display:none;position:absolute;z-index:2;align-items:center;justify-content:center;background:#0009;color:#fff;border:0;padding:0}
+.fsb svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;pointer-events:none}
+body.bc #fsOpen{display:flex;right:6px;bottom:6px;width:40px;height:40px;min-height:40px}
+body.bc-phone #sliceEd>.row:not(.adsr):not(.sfx){flex-wrap:nowrap;gap:3px}body.bc-phone #sliceEd>.row:not(.sfx)>.mut,body.bc-phone #seLv,body.bc-phone #sliceEd .help{display:none}
+body.bc-phone #sliceEd>.row>button{flex:0 0 auto;min-width:32px;white-space:nowrap}body.bc-phone #seMode{flex:0 0 auto;flex-wrap:nowrap}body.bc-phone #seMode button{white-space:nowrap}
+body.bc-phone #seLms{width:52px!important;margin-left:auto;padding:0 4px}body.bc-phone #sliceEd{border-top:0;padding-top:0}body.bc-phone #sliceEd>.gl{display:none}
+body.bc-phone #sliceEd .adsr{flex-wrap:nowrap}body.bc-phone #sliceEd .adsr>.gl{display:none}body.bc-phone #seEnv{flex:1 1 0;width:0;min-width:0;height:40px}
+body.bc-phone .pane:not(.bcPads) #pstatus{display:none}
+@media (max-height:640px){body.bc-phone #seWave{height:84px}}
+body.bc.bcFull #stageWrap{position:fixed;inset:0;z-index:70;width:100%;height:100%;max-height:none;margin:0;border-radius:0;background:#000}
+body.bcFull #stage{width:100%;height:100%;object-fit:contain}
+body.bcFull #fsOpen{display:none}
+body.bcFull #fsClose{display:flex;right:calc(env(safe-area-inset-right) + 12px);top:calc(env(safe-area-inset-top) + 12px);width:46px;height:46px}
+body.bcFull #fsPlay{display:flex;left:50%;bottom:calc(env(safe-area-inset-bottom) + 22px);width:64px;height:64px;margin-left:-32px;border-radius:50%!important}#fsPlay svg{width:30px;height:30px}
+body.bcFull #fsWhat:not(.bcGone){display:flex;left:calc(env(safe-area-inset-left) + 12px);bottom:calc(env(safe-area-inset-bottom) + 34px);height:40px;padding:0 14px;font-size:13px}
+body.bcFull.fsIdle #fsPlay,body.bcFull.fsIdle #fsWhat,body.bcFull.fsIdle #fsClose{opacity:0;pointer-events:none;transition:opacity .3s}
 #outBar{position:fixed;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top) + 50px);z-index:9;display:flex;align-items:center;gap:6px;background:#1d1a1c;border:1px solid var(--acc);padding:6px 6px 6px 12px;max-width:94vw;box-shadow:0 6px 24px #000a}#outBar .ot{display:flex;flex-direction:column;font-weight:700;font-size:14px;min-width:0}#outBar small{font-weight:400;font-size:11px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:46vw}#outBar button{min-height:44px;padding:0 14px;font-size:15px}#outBar #outX{padding:0 12px}
 #resumeBtn{position:relative;z-index:3;display:block;margin:14px auto 0;max-width:90%;min-height:44px;padding:8px 14px;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* меню ⋯ */
@@ -364,7 +393,7 @@ body.bc-pad aside .stick{height:34dvh}
     <div class="stick">
       <div id="drop">Перетащи сюда видео<br><span style="font-size:12px">или нажми, чтобы выбрать (.mov / .mp4)</span>
         <input type="file" id="fileIn" accept="video/*,audio/*,.mov,.mp4,.m4v,.wav,.mp3,.m4a,.aif,.aiff,.flac" multiple class="hidden"><input type="file" id="addIn" accept="video/*,audio/*,.mov,.mp4,.m4v,.wav,.mp3,.m4a,.aif,.aiff,.flac" multiple class="hidden"></div>
-      <div id="stageWrap" class="hidden"><canvas id="stage" width="360" height="640"></canvas></div>
+      <div id="stageWrap" class="hidden"><canvas id="stage" width="360" height="640"></canvas><button id="fsOpen" class="fsb" aria-label="Видео на весь экран"></button><button id="fsClose" class="fsb" aria-label="Свернуть"></button><button id="fsWhat" class="fsb"></button><button id="fsPlay" class="fsb" aria-label="Играть / стоп"></button></div>
       <div class="row" style="justify-content:center;margin-top:8px"><div class="seg" id="vmodeSeg"><button data-v="cut" class="on">Монтаж</button><button data-v="grid">Сетка слайсов</button></div>
         <div class="seg hidden" id="gorSeg" title="Каким будет весь кадр в режиме сетки"><button data-o="v" class="on">▯ верт.</button><button data-o="h">▭ гориз.</button></div>
         <select id="gorient" class="hidden"><option value="v">v</option><option value="h">h</option></select>
@@ -428,6 +457,7 @@ body.bc-pad aside .stick{height:34dvh}
           <span class="num" id="seLv" style="margin-left:auto"></span> <input type="number" id="seLms" min="20" max="8000" step="10" style="width:70px" title="Длина слайса в миллисекундах — впиши число"> мс
         </div>
         <div class="sew"><canvas id="seWave"></canvas></div>
+        <div id="seZoom"><button id="seOut" class="mini" aria-label="Отдалить">−</button><button id="seIn" class="mini" aria-label="Приблизить">+</button><span class="sp"></span><button id="seOne" class="mini">пэд</button><button id="seFull" class="mini">весь трек</button></div>
         <div class="row adsr">
           <span class="gl" style="margin:0">ADSR</span>
           <label>A <input type="range" id="seA" min="0" max="100" value="0"> <span id="seAv" class="num"></span></label>
@@ -1566,6 +1596,19 @@ function release(i) {    // key / pad / note released: matters only for Gate sli
   if (st.visual && st.visual.i === i && st.visual.when === h.when) st.visual.d = d + sl.R;
   if (st.cell[i] && st.cell[i].when === h.when) st.cell[i].d = d + sl.R;
 }
+function tapPad(i) { hit(i, 105); const sl = st.slices[i]; if (sl) setTimeout(() => release(i), sl.aLen * 1000); }   // сыграть слайс целиком и открыть его
+function bcStripSel() {
+  document.querySelectorAll('.pad.sel').forEach(p => p.classList.remove('sel')); const pd = document.querySelector(`.pad[data-i="${st.selSlice}"]`); if (pd) pd.classList.add('sel');
+  const b = $('#bcStrip'); if (!b) return; [...b.children].forEach((m, j) => m.classList.toggle('on', j === st.selSlice));
+  const m = b.children[st.selSlice]; if (m && b.clientWidth) b.scrollLeft = m.offsetLeft - b.offsetLeft - (b.clientWidth - m.offsetWidth) / 2;
+}
+function bcStripDraw() {
+  if (!BC) return; let b = $('#bcStrip'); if (!b) { b = document.createElement('div'); b.id = 'bcStrip'; $('#sliceEd').before(b); }
+  while (b.children.length > st.slices.length) b.lastChild.remove();
+  while (b.children.length < st.slices.length) { const i = b.children.length, m = document.createElement('div'); m.className = 'mp'; m.innerHTML = `<canvas width="96" height="96"></canvas><b>${i + 1}</b>`; m.style.setProperty('--c', `hsl(${hue(i)} 85% 60%)`); m.onclick = () => tapPad(i); b.appendChild(m); }
+  [...b.children].forEach((m, i) => { const pc = document.querySelector(`.pad[data-i="${i}"] canvas`); if (pc) m.firstChild.getContext('2d').drawImage(pc, 0, 0, 96, 96); });
+  bcStripSel();
+}
 const padTimers = {};
 function flash(i) {
   const el = document.querySelector(`.pad[data-i="${i}"]`); if (!el) return;
@@ -1850,7 +1893,7 @@ function drawPads() {
       c.drawImage(f, (120 - f.width * s) / 2, (120 - f.height * s) / 2, f.width * s, f.height * s);
     }
   });
-  $('#baseName').textContent = noteName(o.base);
+  $('#baseName').textContent = noteName(o.base); bcStripDraw();
 }
 
 /* ---------------- take strip ---------------- */
@@ -2214,8 +2257,9 @@ function renderSliceEd() {
   document.querySelectorAll('#seMode button').forEach(b => b.classList.toggle('on', b.dataset.m === sl.mode));
   $('#seLv').textContent = 'длина ' + ms(sl.aLen * 1000); $('#seLms').value = Math.round(sl.aLen * 1000);
   renderSliceFx();
-  $('#seLock').textContent = st.mlock[skey(st.markers[st.selSlice])] ? '🔒 слайс держится' : '🔓 держать слайс';
-  if (!seDrag) seView = null; drawSeWave();
+  $('#seLock').textContent = st.mlock[skey(st.markers[st.selSlice])] ? (BC === 'phone' ? '🔒' : '🔒 слайс держится') : (BC === 'phone' ? '🔓' : '🔓 держать слайс');
+  if (seFor !== st.selSlice) { seFor = st.selSlice; if (seView && (sl.start < seView[0] - 0.001 || sl.start + sl.aLen > seView[1] + 0.001)) seView = null; bcStripSel(); }
+  drawSeWave();
   $('#seA').value = invMs(sl.A * 1000, 1, 3000); $('#seAv').textContent = ms(sl.A * 1000);
   $('#seD').value = invMs(sl.D * 1000, 1, 3000); $('#seDv').textContent = sl.D ? ms(sl.D * 1000) : '0 с';
   $('#seSu').value = Math.round(sl.S * 100); $('#seSuv').textContent = Math.round(sl.S * 100) + '%';
@@ -2278,7 +2322,7 @@ document.querySelectorAll('#seMode button').forEach(b => b.onclick = () => setSo
 $('#seLms').onchange = e => { const v = Math.max(20, Math.min(8000, +e.target.value || 0)); setSopt({ len: v }); const i = st.selSlice, ctx = ac(); if (st.slices[i]) { playVoice(ctx, fxDest(ctx), i, 105, ctx.currentTime, {}, O()); st.visual = { i, when: ctx.currentTime }; } };
 $('#seAuto').onclick = () => setSopt({ len: null, s: 0 });
 /* ---- visual slice editor: two handles on the waveform ---- */
-let seDrag = null, seView = null;
+let seDrag = null, seView = null, seFor = -1;
 function seCalcView() {
   const i = st.selSlice, sl = st.slices[i]; if (!sl) return [0, 1];
   const mk = st.markers[i], a = Math.max(0, Math.min(mk, sl.start) - 0.2), b = Math.min(st.dur, Math.max(sl.start + sl.aLen + sl.R, mk + 0.5) + 0.35);
@@ -2289,6 +2333,7 @@ function drawSeWave() {
   const sl = st.slices[st.selSlice]; if (!sl) return;
   const dpr = devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight; cv.width = W * dpr; cv.height = H * dpr;
   const c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H);
+  if (seView && seView[1] > st.dur + 0.01) seView = null;
   const [a, b] = seView || seCalcView(), X = t => (t - a) / (b - a) * W, m = st.mono, spp = (b - a) * SR / W;
   const s0 = sl.start, s1 = sl.start + sl.aLen, s2 = s1 + sl.R, hue0 = hue(st.selSlice);
   c.fillStyle = `hsla(${hue0} 80% 55% / .14)`; c.fillRect(X(s0), 0, X(s1) - X(s0), H);
@@ -2299,7 +2344,14 @@ function drawSeWave() {
     const inside = t >= s0 && t <= s2; c.fillStyle = inside ? `hsl(${hue0} 85% 68%)` : '#4a4650';
     c.fillRect(x, H / 2 - hi * H * 0.46, 1, Math.max(1, (hi - lo) * H * 0.46));
   }
-  st.markers.forEach((mk, j) => { if (j === st.selSlice) return; const x = X(mk); if (x < 0 || x > W) return; c.fillStyle = '#ffffff22'; c.fillRect(x, 0, 1, H); });
+  st.slices.forEach((q, j) => {          // соседние слайсы: цвет пэда и номер
+    if (!q || j === st.selSlice) return; const x = X(q.start), x1 = X(q.start + q.aLen); if (x1 < 0 || x > W) return;
+    c.fillStyle = `hsla(${hue(j)} 80% 60% / .13)`; c.fillRect(x, 0, x1 - x, H); c.fillStyle = `hsl(${hue(j)} 80% 60%)`; c.fillRect(x, 0, 1, H);
+    const nx = st.slices[j + 1]; if (nx && X(nx.start) - x < 13) return; c.font = '10px sans-serif'; c.fillText(j + 1, x + 3, H - 5);
+  });
+  c.fillStyle = '#fff'; c.font = 'bold 11px sans-serif'; c.fillText(st.selSlice + 1, Math.max(3, X(s0) + 3), H - 5);
+  const whole = b - a >= st.dur - 0.01; $('#seFull').classList.toggle('on', whole); $('#seOne').classList.toggle('on', !seView);
+  if (X(s1) - X(s0) < 26) { c.fillStyle = '#fff'; c.fillRect(X(s0), 0, Math.max(2, X(s1) - X(s0)), 3); c.fillRect(X(s0), H - 2, Math.max(2, X(s1) - X(s0)), 2); return; }   // мелко — ручки не берутся, только выбор
   const handle = (t, col, lab) => { const x = X(t); c.fillStyle = col; c.fillRect(x - 1, 0, 3, H); c.beginPath(); c.roundRect(x - 7, 4, 14, 22, 4); c.fill(); c.fillStyle = '#111'; c.font = 'bold 10px sans-serif'; c.textAlign = 'center'; c.fillText(lab, x, 19); c.textAlign = 'start'; };
   handle(s0, '#5fd38a', '['); handle(s1, '#e87a9c', ']');
 }
@@ -2307,17 +2359,45 @@ function drawSeWave() {
   const cv = $('#seWave');
   const tAt = e => { const r = cv.getBoundingClientRect(), [a, b] = seView || seCalcView(); return a + (e.clientX - r.left) / r.width * (b - a); };
   const near = e => { const sl = st.slices[st.selSlice]; if (!sl) return null; const r = cv.getBoundingClientRect(), [a, b] = seView || seCalcView(), X = t => (t - a) / (b - a) * r.width, x = e.clientX - r.left;
-    const ds = Math.abs(x - X(sl.start)), de = Math.abs(x - X(sl.start + sl.aLen)); return ds < de ? 'start' : 'end'; };
+    const x0 = X(sl.start), x1 = X(sl.start + sl.aLen), ds = Math.abs(x - x0), de = Math.abs(x - x1), lim = e.pointerType === 'mouse' ? 10 : 24;
+    if (x1 - x0 < 26 || Math.min(ds, de) > lim) return null; return ds < de ? 'start' : 'end'; };
+  const setSe = (a, span) => { span = Math.max(0.05, Math.min(st.dur, span)); a = Math.max(0, Math.min(st.dur - span, a)); seView = [a, a + span]; drawSeWave(); };
+  const zoom = k => { const [a, b] = seView || seCalcView(), sl = st.slices[st.selSlice]; if (!sl) return; const m = sl.start + sl.aLen / 2, c = m > a && m < b ? m : (a + b) / 2, f = (c - a) / (b - a); setSe(c - f * (b - a) * k, (b - a) * k); };
+  $('#seIn').onclick = () => zoom(0.5); $('#seOut').onclick = () => zoom(2);
+  $('#seFull').onclick = () => { if (st.dur) setSe(0, st.dur); }; $('#seOne').onclick = () => { seView = null; drawSeWave(); };
+  const pickAt = t => { let k = -1; st.slices.forEach((q, j) => { if (q && t >= q.start && t <= q.start + q.aLen && (k < 0 || q.start > st.slices[k].start)) k = j; }); if (k < 0) st.slices.forEach((q, j) => { if (q && q.start <= t && (k < 0 || q.start > st.slices[k].start)) k = j; }); return k; };
   const apply = (which, t) => {
     const i = st.selSlice, sl = st.slices[i], mk = st.markers[i], k = skey(mk), so = st.sopt[k] = Object.assign({}, st.sopt[k] || {}); delete so.auto;
     if (which === 'start') { const end = sl.start + sl.aLen, ns = Math.max(0, Math.min(end - 0.02, t)); so.s = Math.round((ns - mk) * 1000); so.len = Math.round((end - ns) * 1000); }
     else so.len = Math.round(Math.max(0.02, Math.min(st.dur - sl.start, t - sl.start)) * 1000);
     buildSlices(); drawSeWave(); $('#seLv').textContent = 'длина ' + (st.slices[i].aLen).toFixed(2).replace('.', ',') + ' с'; $('#seLms').value = Math.round(st.slices[i].aLen * 1000);
   };
-  cv.addEventListener('pointerdown', e => { if (!st.slices[st.selSlice]) return; e.preventDefault(); seView = seView || seCalcView(); seDrag = near(e); cv.setPointerCapture(e.pointerId); apply(seDrag, tAt(e)); });
-  cv.addEventListener('pointermove', e => { if (seDrag) apply(seDrag, tAt(e)); });
-  cv.addEventListener('pointerup', () => { if (!seDrag) return; seDrag = null; refresh(true); renderSliceEd(); const i = st.selSlice, ctx = ac(); playVoice(ctx, fxDest(ctx), i, 105, ctx.currentTime, {}, O()); st.visual = { i, when: ctx.currentTime }; });
-  cv.addEventListener('dblclick', e => { const w = near(e), k = skey(st.markers[st.selSlice]), so = st.sopt[k] || {}; if (w === 'start') { delete so.s; } else { delete so.len; } st.sopt[k] = so; seView = null; refresh(true); renderSliceEd(); });
+  // край [ ] — тянуть, пустое место — двигать, два пальца — зум, касание — выбрать слайс
+  const pts = new Map(); let g = null;
+  const pinch = () => { const [p, q] = [...pts.values()], r = cv.getBoundingClientRect(); return { d: Math.max(12, Math.abs(p.x - q.x)), f: ((p.x + q.x) / 2 - r.left) / r.width }; };
+  cv.addEventListener('pointerdown', e => {
+    if (!st.slices[st.selSlice] || pts.size > 1 || (seDrag && g && g.moved)) return; e.preventDefault(); pts.set(e.pointerId, { x: e.clientX }); try { cv.setPointerCapture(e.pointerId); } catch (_) {}
+    const v = seView || seCalcView();
+    if (pts.size === 2) { seDrag = null; const p = pinch(); g = { pin: 1, d: p.d, span: v[1] - v[0], t: v[0] + p.f * (v[1] - v[0]) }; return; }
+    seDrag = near(e); const sl = st.slices[st.selSlice];
+    g = { x: e.clientX, v, auto: !seView, off: seDrag ? (seDrag === 'start' ? sl.start : sl.start + sl.aLen) - tAt(e) : 0, moved: false }; if (seDrag) seView = v;
+  });
+  cv.addEventListener('pointermove', e => {
+    if (!pts.has(e.pointerId) || !g) return; pts.set(e.pointerId, { x: e.clientX });
+    if (g.pin) { if (pts.size === 2) { const p = pinch(), span = Math.max(0.05, Math.min(st.dur, g.span * g.d / p.d)); setSe(g.t - p.f * span, span); } return; }
+    if (!g.moved && Math.abs(e.clientX - g.x) < 4) return; g.moved = true;
+    if (seDrag) apply(seDrag, tAt(e) + g.off); else { const span = g.v[1] - g.v[0]; setSe(g.v[0] - (e.clientX - g.x) / cv.clientWidth * span, span); }
+  });
+  const up = e => {
+    if (!pts.delete(e.pointerId) || !g) return; if (g.pin) { if (!pts.size) g = null; return; }
+    const G = g, d = seDrag; g = null; seDrag = null; if (d && G.auto) seView = null;
+    if (d && G.moved) { refresh(true); renderSliceEd(); }
+    if (e.type === 'pointercancel' || (G.moved && !d)) return;
+    if (!G.moved) { const k = d ? st.selSlice : pickAt(tAt(e)); drawSeWave(); if (k >= 0) tapPad(k); return; }
+    const i = st.selSlice, ctx = ac(); playVoice(ctx, fxDest(ctx), i, 105, ctx.currentTime, {}, O()); st.visual = { i, when: ctx.currentTime };
+  };
+  cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+  cv.addEventListener('dblclick', e => { const w = near(e); if (!w) return; const k = skey(st.markers[st.selSlice]), so = st.sopt[k] || {}; if (w === 'start') { delete so.s; } else { delete so.len; } st.sopt[k] = so; seView = null; refresh(true); renderSliceEd(); });
   cv.addEventListener('wheel', e => { e.preventDefault(); const [a, b] = seView || seCalcView(), tm = tAt(e), k = Math.exp(e.deltaY * 0.002), span = Math.max(0.05, Math.min(st.dur, (b - a) * k)), na = Math.max(0, tm - (tm - a) * span / (b - a)); seView = [na, Math.min(st.dur, na + span)]; drawSeWave(); }, { passive: false });
   window.addEventListener('resize', drawSeWave);
 })();
@@ -3821,7 +3901,23 @@ function bcIcons() {
     const on = !!(seq.timer || st.playing || st.rec); if (P.dataset.on !== String(on)) { P.dataset.on = on; P.innerHTML = SV(on ? IK.stop : IK.play); P.classList.toggle('on', on); }
     tp.classList.toggle('bcGone', !st.take.length); tp.classList.toggle('on', !!st.playing);
     u.disabled = !(mutU() || takeU()); r.classList.toggle('bcGone', !(mh.i < mh.list.length - 1)); P.disabled = !st.slices.length;
+    if (document.body.classList.contains('bcFull')) { const f = $('#fsPlay'); if (f.dataset.on !== String(on)) { f.dataset.on = on; f.innerHTML = SV(on ? IK.stop : IK.play); if (!on) document.body.classList.remove('fsIdle'); } $('#fsWhat').classList.toggle('bcGone', !st.take.length); $('#fsWhat').textContent = fsW === 'take' ? 'Дубль' : 'Драм'; }
   }
+  if (BC === 'phone') {
+    const [ms, mg] = $('#seMode').children; ms.textContent = '▶ до конца'; ms.title = 'Играет до конца'; mg.textContent = '✋ держу'; mg.title = 'Играет, пока держишь';
+    const L = (q, t, al) => { const b = $(q); b.textContent = t; b.title = al; b.setAttribute('aria-label', al); };
+    L('#seLock', '🔓', 'Держать слайс при новой нарезке'); L('#seAuto', '↺', 'Сбросить начало и конец'); L('#seAll', '→ всем', 'Как у этого — всем пэдам');
+  }
+  // видео на весь экран: посмотреть монтаж до экспорта
+  const B = document.body, X4 = '<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/>'; let fsW = 'take', fsT = 0;
+  $('#fsOpen').innerHTML = `<svg viewBox="0 0 24 24">${X4}</svg>`; $('#fsClose').innerHTML = '<svg viewBox="0 0 24 24"><path d="M5 5l14 14M19 5L5 19"/></svg>';
+  const busy = () => !!(seq.timer || st.playing || st.rec), wake = () => { B.classList.remove('fsIdle'); clearTimeout(fsT); fsT = setTimeout(() => busy() && B.classList.add('fsIdle'), 2200); };
+  const fsGo = () => { if (busy()) $('#stopBtn').click(); else if (st.take.length && fsW === 'take') playTake(); else $('#dmPlay').click(); bcPaint(); wake(); };
+  const fsSet = on => { B.classList.toggle('bcFull', on); if (on) { bcPaint(); wake(); } else { clearTimeout(fsT); B.classList.remove('fsIdle'); } };
+  $('#fsOpen').onclick = e => { e.stopPropagation(); fsSet(true); }; $('#fsClose').onclick = e => { e.stopPropagation(); fsSet(false); };
+  $('#fsPlay').onclick = e => { e.stopPropagation(); fsGo(); };
+  $('#fsWhat').onclick = e => { e.stopPropagation(); const was = busy(); if (was) $('#stopBtn').click(); fsW = fsW === 'take' ? 'dm' : 'take'; if (was) fsGo(); bcPaint(); wake(); };
+  $('#stageWrap').addEventListener('click', () => { if (!B.classList.contains('bcFull')) return; if (B.classList.contains('fsIdle')) wake(); else if (busy()) { clearTimeout(fsT); B.classList.add('fsIdle'); } });
   window.bcPaint = bcPaint; setInterval(bcPaint, 150); bcPaint();
 }
 // ---- Экспорт: дубль или паттерн драм-машины ×1/2/4/8 → видео / звук / MIDI ----
@@ -3894,9 +3990,9 @@ function bcPages(t) {
   const se = $('#sliceEd'), seRows = [...se.children], sfx = seRows.filter(r => r.classList.contains('sfx'));
   const fx = [...document.querySelectorAll('#fxrow .fx')], half = Math.ceil(fx.length / 2), fxName = f => (f.querySelector('.fxon')?.childNodes[0]?.textContent || '').trim();
   const dmAdd = $('#dmAddLane') && $('#dmAddLane').parentNode;
-  const left = document.body.classList.contains('bc-land') && BC === 'pad';
+  const left = document.body.classList.contains('bc-land') && BC === 'pad'; if (!$('#bcStrip')) bcStripDraw(); const strip = $('#bcStrip');
   const map = {
-    pads: [left ? null : ['Пэды', [$('#banks')]], ['Пэд', [se, ...seRows.filter(r => !r.classList.contains('sfx'))]], ['Звук', [se, se.querySelector('.gl'), sfx[0]]], ['FX пэда', [se, se.querySelector('.gl'), sfx[1]]]],
+    pads: [left ? null : ['Пэды', [$('#banks')]], ['Пэд', [left ? null : strip, se, ...seRows.filter(r => !r.classList.contains('sfx'))]], ['Звук', [left ? null : strip, se, se.querySelector('.gl'), sfx[0]]], ['FX пэда', [left ? null : strip, se, se.querySelector('.gl'), sfx[1]]]],
     slice: [['Нарезка', [$('#wave'), grp('slice', 'Нарезка')]], ['Длины', [$('#wave'), grp('slice', 'Длины')]]],
     dm: [['Сетка', [$('.dmbar'), $('.dmwrap'), dmAdd]], ['Стиль', [grp('dm', 'Стиль'), grp('dm', 'Грув'), grp('dm', 'Сбивки')]], ['Мутация', [grp('dm', 'Мутация'), grp('dm', 'Вывод')]], ['Кит', [grp('dm', 'Кит')]], ['Карта', [grp('dm', 'Карта')]]],
     fx: fx.length ? [[fxName(fx[0]) + '…' + fxName(fx[half - 1]), fx.slice(0, half)], [fxName(fx[half]) + '…' + fxName(fx[fx.length - 1]), fx.slice(half)]] : [],
@@ -3905,14 +4001,14 @@ function bcPages(t) {
   };
   const list = (map[t] || []).filter(Boolean).map(([n, els]) => [n, els.filter(Boolean)]);
   const sub = $('#bcSub'); sub.innerHTML = '';
-  document.querySelectorAll('.bcOff').forEach(e => e.classList.remove('bcOff'));
+  document.querySelectorAll('.bcOff').forEach(e => e.classList.remove('bcOff')); if (left) strip.classList.add('bcOff');
   if (list.length < 2) return;
   let cur = bcPage[t]; if (!list.some(([n]) => n === cur)) cur = list[0][0];
   P('pads').classList.toggle('bcPads', cur === 'Пэды');
   const all = new Set(list.flatMap(([, els]) => els)), on = new Set(list.find(([n]) => n === cur)[1]);
   // прячем всё из других страниц; предка, у которого внутри что-то показано, не трогаем
   for (const e of all) if (!on.has(e) && ![...on].some(x => e.contains(x))) e.classList.add('bcOff');
-  for (const [n] of list) { const x = document.createElement('button'); x.textContent = n; x.classList.toggle('on', n === cur); x.onclick = () => { bcPage[t] = n; bcPages(t); drawWave(); drawSeWave && drawSeWave(); }; sub.appendChild(x); }
+  for (const [n] of list) { const x = document.createElement('button'); x.textContent = n; x.classList.toggle('on', n === cur); x.onclick = () => { bcPage[t] = n; bcPages(t); drawWave(); drawSeWave && drawSeWave(); bcStripSel(); }; sub.appendChild(x); }
   document.querySelectorAll('.pane:not(.hidden)').forEach(p => p.scrollTop = 0);
 }
 function bcPlace() {
@@ -3929,7 +4025,7 @@ if (!inHost() && !lostLoad) setTimeout(resumeBtn, 0);
 if (!inHost() && window.indexedDB) outbox.get().then(f => f && outBar(f));
 showTab((() => { let t = 'slice'; try { t = localStorage.getItem('vslicer:tab') || (BC ? 'pads' : 'slice'); } catch (e) {} if (BC && (t === 'midi' || t === 'help')) t = 'settings'; if (!BC && t === 'fx') t = 'slice'; return t; })());
 
-window.__vs = { wsola, resampleLin, bakeSlice, st, sync, dm, seq, autoKit, loadPattern, patternEvents, dmToTake, onMidi, hit, processed, renderMovie, exportFcpxml, autoSlice, writeMidi, parseMidi, writeMov, timeline, renderAudio };
+window.__vs = { seView: () => seView, seCalcView, setSe: (a, n) => { seView = [a, a + n]; drawSeWave(); }, wsola, resampleLin, bakeSlice, st, sync, dm, seq, autoKit, loadPattern, patternEvents, dmToTake, onMidi, hit, processed, renderMovie, exportFcpxml, autoSlice, writeMidi, parseMidi, writeMov, timeline, renderAudio };
 </script>
 </body>
 </html>
