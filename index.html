@@ -307,6 +307,8 @@ body.bc-phone #bcSub button{min-height:30px;font-size:10px;padding:0 9px}
 body.bc-phone #tabs button{height:46px;gap:2px;font-size:8px}body.bc-phone #tabs button svg{width:20px;height:20px}
 body.bc-phone .fxon{min-height:30px;font-size:12px}body.bc-phone .knob{width:44px}body.bc-phone .knob svg{width:32px;height:32px}
 body.bc main{align-items:stretch}
+#mapBox{flex:0 0 auto;margin-bottom:8px}#padMap{width:100%;height:86px;display:block;touch-action:none;cursor:grab}#mapBox .mb{display:flex;gap:1px;align-items:stretch}#mapInfo{flex:1;align-self:center;font-size:12px;font-variant-numeric:tabular-nums;color:var(--mut);padding:0 6px}
+body.bc #mapBox{margin:0}body.bc-pad #padMap{height:104px}@media (max-height:640px){body.bc-phone #padMap{height:72px}}
 #seZoom{display:flex;gap:1px;align-items:stretch}#seZoom button{min-width:40px}#seZoom .sp{flex:1}
 #bcStrip{flex:0 0 auto;display:none;gap:2px;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
 body.bc #bcStrip:not(.bcOff){display:flex}#bcStrip::-webkit-scrollbar{display:none}
@@ -487,7 +489,7 @@ body.bc-pad aside .stick{height:34dvh}
         </div>
         <div class="hint">Пэд выбирается ударом или кликом. На волне тяни <b style="color:#5fd38a">зелёную</b> ручку — начало, <b style="color:#e87a9c">розовую</b> — конец (можно растянуть на несколько секунд для длинных звуков); отпустил — слайс прозвучит. Колесо над волной — зум, двойной клик по ручке — сброс. ADSR — атака, спад, уровень удержания и затухание.</div>
       </div>
-      <div class="banks" id="banks" style="margin-top:12px"></div>
+      <div id="mapBox"><div class="mb"><span id="mapInfo"></span><button id="mapOne" class="mini" title="Этот пэд — на другой яркий момент">🎲 пэд</button><button id="mapAll" class="mini" title="Раскидать все пэды заново по всему видео">🎲 все</button></div><canvas id="padMap"></canvas></div><div class="banks" id="banks" style="margin-top:12px"></div>
       <div class="status" id="pstatus"></div>
     </div>
 
@@ -804,19 +806,25 @@ async function loadVideos(files, append, forceAudio) {
   for (let i = 0; i < n; i++) { let q = 0; for (let j = i * h; j < (i + 1) * h; j++) q += st.mono[j] * st.mono[j]; st.env[i] = Math.sqrt(q / h); }
   st.view = [0, st.dur]; st.sel = null;
   if (replaced) {
-    st.markers = []; st.take = []; st.auto = []; st.p0 = null; st.undo = null; st.sopt = {}; st.selSlice = 0; st.mlock = {}; st.avar = { hist: [], pos: -1 };
+    st.markers = []; st.take = []; st.auto = []; st.p0 = null; st.undo = null; st.sopt = {}; st.selSlice = 0; st.mlock = {}; st.avar = { hist: [], pos: -1 }; st.padU = [];
     st.cacheToken++; st.fstore.forEach(f => f.bmp.close()); st.fstore = []; st.covered = [];
     $('#introB').value = 0;
   }
   ['#recBtn', '#playBtn', '#dmPlayTop', '#autoBtn', '#varBtn', '#lenBtn', '#clearBtn', '#selPlayBtn', '#renderBtn', '#fcpBtn', '#midOutBtn', '#zipBtn', '#midInBtn', '#saveBtn', '#loadBtn'].forEach(q => $(q).disabled = false);
+  if (st.srcs.length > 1) $('#acount').value = MAXPADS;
+  st.cAll = null; filmBuild();
   if (replaced) { if (!restoreProject()) { autoSlice(1); autoKit(false); } else if (kitBroken()) autoKit(false); }
-  else { st.sel = { a: st.srcs[before].off, b: st.dur }; autoSlice(1); st.sel = null; dm.feats = null; }
+  else if (st.take.length || Object.keys(st.mlock).length || st.padU.length) {   // дубль или ручная работа — старые пэды не трогаем, новые раскидываем по новому видео
+    const room = MAXPADS - st.markers.length;
+    if (room > 0) { st.sel = { a: st.srcs[before].off, b: st.dur }; autoSlice(1, room); st.sel = null; dm.feats = null; }
+    else setStatus('#pstatus', 'Все 32 пэда заняты. «🎲 все» раскидает их и по новому видео.');
+  } else { st.markers = []; st.sopt = {}; st.avar = { hist: [], pos: -1 }; autoSlice(1); autoKit(false, true); }
   setStatus('#wstatus', `<b>${fmt(st.dur)}</b> · ${st.srcs.length > 1 ? st.srcs.length + ' видео подряд' : st.vw + '×' + st.vh}. Клик — метка · правый клик — удалить · протянуть — выделить · колесо — зум.`);
   refresh(true);
 }
 
 /* ---------------- slicing ---------------- */
-st.mlock = {}; st.avar = { hist: [], pos: -1 };
+st.mlock = {}; st.avar = { hist: [], pos: -1 }; st.padU = [];
 const mkRng = seed => { let x = (seed >>> 0) || 1; return () => (x = (Math.imul(x, 1664525) + 1013904223) >>> 0) / 4294967296; };
 function onsetCands(a, b, mode) {   // every rise of energy, strength measured against the loudness around it
   const h = st.envHop, env = st.env, n = env.length, d = new Float32Array(n), cs = new Float64Array(n + 1);
@@ -842,7 +850,7 @@ function onsetCands(a, b, mode) {   // every rise of energy, strength measured a
     out.push({ t: Math.max(0, i - SP + 1) * h / SR, dl, lin, q }); if (dl > mxl) mxl = dl; if (lin > mxd) mxd = lin;
   }
   out.forEach(o => { o.s = (0.6 * o.dl / (mxl || 1) + 0.4 * o.lin / (mxd || 1)) * o.q; });
-  const mx = Math.max(1e-9, ...out.map(o => o.s)); out.forEach(o => o.s /= mx);
+  const mx = out.reduce((m, o) => Math.max(m, o.s), 1e-9); out.forEach(o => o.s /= mx);
   return out;
 }
 function pickMarkers(a, b, N, kept, seed) {
@@ -866,26 +874,44 @@ function pickMarkers(a, b, N, kept, seed) {
     pick.forEach(t => { const near = c.filter(o => Math.abs(o.t - t) < step * 0.3).sort((x, y) => y.s - x.s)[0]; const tt = near ? near.t : t; if (free(tt)) out.push(refineOnset(tt)); });
     return out;
   }
-  // hits: take the loudest hit of every time segment first (so the whole file is covered), then fill up with the strongest left
-  const thr = 0.5 - 0.48 * sens, pool = c.filter(o => o.s >= thr).map(o => ({ t: o.t, s: o.s * jit() })).sort((x, y) => y.s - x.s);
-  const M = Math.max(0, Math.round(need * spread)), share = +$('#lenShare').value / 100;
-  pool.forEach(o => o.sus = naturalLen(o.t) > 0.4);   // ringing sound or sharp hit
-  if (M) { const seg = (b - a) / M; for (let k = 0; k < M; k++) { const lo = a + k * seg, hi = lo + seg, want = R() < share; const inS = o => o.t >= lo && o.t < hi && free(o.t); const o = pool.find(o => inS(o) && o.sus === want) || pool.find(inS); if (o) out.push(refineOnset(o.t)); } }
-  const left = () => need - out.length, nSus = () => out.filter(t => naturalLen(t) > 0.4).length;
-  for (const o of pool) { if (!left()) break; if (o.sus !== (nSus() < Math.round(need * share))) continue; const t = refineOnset(o.t); if (free(t)) out.push(t); }
-  for (const o of pool) { if (!left()) break; const t = refineOnset(o.t); if (free(t)) out.push(t); }
+  // удары: каждому видео своя доля пэдов, внутри видео — равные доли «веса» (время + громкость), из каждой доли самый яркий момент
+  const thr = 0.5 - 0.48 * sens, share = +$('#lenShare').value / 100, Z = momentZones(a, b, mode === 'after' ? 'after' : 'hits');
+  const W = Z.map(z => Math.pow(z.b - z.a, 0.75)), sumW = W.reduce((x, y) => x + y, 0) || 1, Q = W.map(w => Math.floor(need * w / sumW));
+  W.map((w, i) => [need * w / sumW - Q[i], i]).sort((x, y) => y[0] - x[0]).forEach(([, i]) => { if (Q.reduce((x, y) => x + y, 0) < need) Q[i]++; });
+  Z.forEach((z, zi) => {
+    const n = Q[zi]; if (!n) return; z.c.forEach(o => { o.p = o.s * (0.6 + 0.4 * Math.min(2, o.e)) * jit(); o.sus = naturalLen(o.t) > 0.4; });
+    const cs = z.c.slice().sort((x, y) => y.p - x.p), w = z.en.map(e => spread + (1 - spread) * Math.min(3, e * e) + 0.02), tot = w.reduce((x, y) => x + y, 0), edge = [z.a];
+    let acc = 0; w.forEach((x, k) => { acc += x; while (edge.length < n && acc >= tot * edge.length / n) edge.push(Math.min(z.b, z.a + (k + 1) * z.st)); }); while (edge.length <= n) edge.push(z.b);
+    for (let k = 0; k < n; k++) {
+      const want = R() < share, inS = o => o.t >= edge[k] && o.t < edge[k + 1] && free(o.t);
+      const o = cs.find(o => inS(o) && o.s >= thr && o.sus === want) || cs.find(o => inS(o) && o.s >= thr) || cs.find(o => inS(o) && o.s >= thr * 0.3); if (o) { const t = refineOnset(o.t); out.push(free(t) ? t : o.t); }
+    }
+  });
+  // остались свободные пэды — в самые большие дырки
+  const rest = Z.flatMap(z => z.c).filter(o => o.s >= thr * 0.6);
+  while (out.length < need) { let best = null, bv = 0; for (const o of rest) { if (!free(o.t)) continue; let d = 1e9; for (const k of out) d = Math.min(d, Math.abs(k - o.t)); for (const k of kept) d = Math.min(d, Math.abs(k - o.t)); const v = Math.sqrt(Math.min(d, 20)) * (0.3 + o.p); if (v > bv) { bv = v; best = o; } } if (!best) break; const t = refineOnset(best.t); out.push(free(t) ? t : best.t); }
   return out;
+}
+function momentZones(a, b, mode) {   // видео по отдельности: удары относительно своего видео + медленная громкость (где кульминация)
+  const h = st.envHop, stp = 0.25, src = st.srcs.length ? st.srcs : [{ off: 0, dur: st.dur }];
+  return src.map(x => [Math.max(a, x.off), Math.min(b, x.off + x.dur)]).filter(([p, q]) => q - p > 0.1).map(([p, q]) => {
+    const n = Math.max(1, Math.ceil((q - p) / stp)), raw = new Array(n).fill(0);
+    for (let k = 0; k < n; k++) { const i0 = Math.floor((p + k * stp) * SR / h), i1 = Math.min(st.env.length, Math.floor((p + (k + 1) * stp) * SR / h)); let v = 0; for (let i = i0; i < i1; i++) v += st.env[i]; raw[k] = v / Math.max(1, i1 - i0); }
+    const sm = raw.map((_, k) => { let v = 0, c = 0; for (let d = -4; d <= 4; d++) if (raw[k + d] !== undefined) { v += raw[k + d]; c++; } return v / c; }), mean = sm.reduce((x, y) => x + y, 0) / n || 1e-9, en = sm.map(v => v / mean);
+    const c = onsetCands(p, q, mode); c.forEach(o => o.e = en[Math.min(n - 1, Math.max(0, Math.floor((o.t - p) / stp)))]);
+    return { a: p, b: q, st: stp, en, c };
+  });
 }
 function snapVariant() { return { markers: st.markers.slice(), sopt: JSON.parse(JSON.stringify(st.sopt)), mlock: { ...st.mlock } }; }
 function pushVariant() { const v = st.avar; v.hist = v.hist.slice(0, v.pos + 1); v.hist.push(snapVariant()); if (v.hist.length > 60) v.hist.shift(); v.pos = v.hist.length - 1; varUI(); }
 function gotoVariant(p) { const v = st.avar; if (p < 0 || p >= v.hist.length) return; v.pos = p; const h = v.hist[p]; st.markers = h.markers.slice(); st.sopt = JSON.parse(JSON.stringify(h.sopt)); st.mlock = { ...h.mlock }; st.selSlice = 0; refresh(true); renderSliceEd(); varUI(); }
 function varUI() { const v = st.avar; $('#vInfo').textContent = v.hist.length ? `вариант ${v.pos + 1} из ${v.hist.length}` : ''; $('#vPrev').disabled = v.pos <= 0; $('#vNext').disabled = v.pos >= v.hist.length - 1; $('#varBtn').disabled = !st.buf; }
-function autoSlice(seed) {
+function autoSlice(seed, count) {
   if (!st.env) return; seed = +seed || 1;
-  const a = st.sel ? st.sel.a : 0, b = st.sel ? st.sel.b : st.dur, N = Math.max(2, Math.min(MAXPADS, +$('#acount').value || 24));
+  const a = st.sel ? st.sel.a : 0, b = st.sel ? st.sel.b : st.dur, N0 = Math.max(2, Math.min(MAXPADS, count || +$('#acount').value || 24));
   const inR = m => m >= a && m <= b;
   const keep = st.markers.filter(m => !inR(m) || st.mlock[skey(m)]);   // outside the range and locked ones stay
-  const keptIn = keep.filter(inR);
+  const keptIn = keep.filter(inR), N = Math.max(keptIn.length, Math.min(N0, MAXPADS - (keep.length - keptIn.length)));   // меток не больше, чем пэдов
   const found = pickMarkers(a, b, N, keptIn, seed).map(t => Math.max(0, t - PRE));
   const gone = st.markers.filter(m => !keep.includes(m)); gone.forEach(m => delete st.sopt[skey(m)]);
   st.markers = keep.concat(found).sort((x, y) => x - y);
@@ -990,7 +1016,7 @@ function bakeSlice(sl) {   // slices with stretch / pitch-keeping-length / rever
 function buildSlices() {
   const o = O(), m = st.markers.slice(0, MAXPADS);
   st.slices = m.map((mk, i) => {
-    const so = st.sopt[skey(mk)] || {}, next = i + 1 < st.markers.length ? st.markers[i + 1] : st.dur;
+    const so = st.sopt[skey(mk)] || {}, next = st.markers.reduce((n, x) => x > mk && x < n ? x : n, st.dur);
     const start = Math.max(0, Math.min(st.dur - 0.03, mk + (so.s || 0) / 1000));
     const aLen = Math.max(0.02, so.len ? Math.min(so.len / 1000, st.dur - start) : Math.min(o.maxLen, next - start, st.dur - start));
     const A = so.a ?? 2, D = so.d ?? 0, Su = so.su ?? 1, R = so.r ?? 25;
@@ -1023,9 +1049,10 @@ function scheduleCache() { clearTimeout(cacheTimer); cacheTimer = setTimeout(bui
 // global store of preview frames: [{t: source time, bmp}], sorted by t
 st.fstore = []; st.covered = [];
 function frameAt(t) {
-  const f = st.fstore; if (!f.length) return null;
+  const f = st.fstore, film = st.film && st.film.length; if (!f.length) return film ? filmAt(t) : null;
   let lo = 0, hi = f.length - 1;
   while (lo < hi) { const m = (lo + hi + 1) >> 1; if (f[m].t <= t + 0.004) lo = m; else hi = m - 1; }
+  if (film && Math.abs(f[lo].t - t) > 0.6) return filmAt(t);   // точный кадр ещё готовится — показываем ближайший мелкий
   return f[lo].bmp;
 }
 function addFrame(t, bmp) {
@@ -1078,7 +1105,7 @@ async function buildCache() {
   // drop frames nobody needs
   st.fstore = st.fstore.filter(f => { const keep = need.some(([a, b]) => f.t >= a - 0.05 && f.t <= b + 0.05); if (!keep) f.bmp.close(); return keep; });
   st.covered = st.covered.flatMap(c => need.map(([a, b]) => [Math.max(a, c[0]), Math.min(b, c[1])]).filter(([a, b]) => b > a));
-  const todo = need.flatMap(r => subtract(r, st.covered));
+  const todo = need.flatMap(r => subtract(r, st.covered)).flatMap(([a, b]) => { const k = Math.max(1, Math.round((b - a) / 4)), w = (b - a) / k; return Array.from({ length: k }, (_, i) => [a + i * w, a + (i + 1) * w]); });   // куски по ~4 с: виден ход, пэды оживают по очереди
   const total = todo.reduce((s, [a, b]) => s + b - a, 0) || 1; let doneT = 0;
   for (const [a, b] of todo) {
     setStatus('#pstatus', `Готовлю кадры для пэдов… ${Math.round(doneT / total * 100)}%`);
@@ -1562,7 +1589,7 @@ function fxDraw(out, src, W, H, d, tGate, S, now) {
 
 /* ---------------- live play ---------------- */
 function hit(i, vel = 110) {
-  if (!st.buf || !st.slices[i]) return;
+  if (!st.buf || !st.slices[i]) return; if (st.scrub && !st.scrub.hold) scrubEnd();
   if (inHost() && !host.fromMidi) hostNote(O().base + i, vel);
   // нота из Live при игре приходит со своим точным временем (сетка Live + задержка плагина)
   const ctx = ac(), stamp = host.fromMidi && host.when > 0 ? host.when : 0, when = Math.max(ctx.currentTime, stamp);
@@ -1609,6 +1636,99 @@ function bcStripDraw() {
   [...b.children].forEach((m, i) => { const pc = document.querySelector(`.pad[data-i="${i}"] canvas`); if (pc) m.firstChild.getContext('2d').drawImage(pc, 0, 0, 96, 96); });
   bcStripSel();
 }
+/* ---- карта клипа: всё видео целиком, откуда взят каждый пэд; пэд переносится пальцем ---- */
+st.film = []; st.cAll = null; let mapV = null, mapG = null, filmTok = 0;
+const filmAt = t => { let b = null, d = 1e9; for (const f of st.film) { const q = Math.abs(f.t - t); if (q < d) { d = q; b = f.bmp; } } return b; };
+async function filmBuild() {   // мелкие кадры всего клипа, по одному, не мешая остальному
+  const my = ++filmTok; st.film = []; mapV = null; drawMap(); if (st.audioOnly) return;
+  const n = Math.min(40, Math.max(16, Math.round(st.dur / 4))), order = [...Array(n).keys()].sort((a, b) => (a % 4) - (b % 4) || a - b);
+  for (const k of order) {
+    while (st.scrub) { await new Promise(r => setTimeout(r, 200)); if (my !== filmTok) return; }
+    const t = (k + 0.5) / n * st.dur, x = srcAt(t), v = x.v3; if (!v || (st.visual && st.visual.intro)) continue;
+    await Promise.race([seek(v, Math.min(x.dur - 0.05, t - x.off)), new Promise(r => setTimeout(r, 1500))]); if (my !== filmTok) return;
+    if (v.readyState < 2 || !v.videoWidth) continue;
+    const cv = document.createElement('canvas'); cv.height = 96; cv.width = Math.max(24, Math.round(96 * st.pw / st.ph)); fitDraw(cv.getContext('2d'), v, cv.width, cv.height, false);
+    st.film.push({ t, bmp: cv }); if (st.film.length % 4 === 0 || st.film.length === n) drawPads(); else drawMap();
+  }
+}
+function drawMap() {
+  const cv = $('#padMap'); if (!cv || !cv.clientWidth || !st.mono) return;
+  const dpr = devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight, FH = H - 30; if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
+  const c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.fillStyle = '#101012'; c.fillRect(0, 0, W, H);
+  if (mapV && mapV[1] > st.dur + 0.01) mapV = null;
+  const [a, b] = mapV || [0, st.dur], X = t => (t - a) / (b - a) * W, m = st.mono, spp = (b - a) * SR / W;
+  if (st.film.length) { const f0 = st.film[0].bmp, w = Math.max(12, FH * f0.width / f0.height); c.save(); c.beginPath(); c.rect(0, 0, W, FH); c.clip(); c.globalAlpha = 0.75; for (let x = 0; x < W; x += w) { const f = filmAt(a + (x + w / 2) / W * (b - a)); const k = Math.max(w / f.width, FH / f.height); c.save(); c.beginPath(); c.rect(x, 0, w, FH); c.clip(); c.drawImage(f, x + (w - f.width * k) / 2, (FH - f.height * k) / 2, f.width * k, f.height * k); c.restore(); } c.restore(); }
+  c.fillStyle = st.film.length ? '#ffffffb0' : '#8b8790';
+  for (let x = 0; x < W; x++) { const i0 = Math.max(0, Math.floor(a * SR + x * spp)), i1 = Math.min(m.length, Math.floor(i0 + spp) + 1); let hi = 0; for (let i = i0; i < i1; i += Math.max(1, Math.floor((i1 - i0) / 90))) { const v = Math.abs(m[i]); if (v > hi) hi = v; } const y = Math.max(1, hi * FH * (st.film.length ? 0.45 : 0.9)); c.fillRect(x, FH - y, 1, y); }
+  if (st.srcs.length > 1) st.srcs.slice(1).forEach(x => { c.fillStyle = '#7fb8ff'; c.fillRect(X(x.off) - 1, 0, 2, H); });
+  const G = mapG && mapG.t !== undefined ? mapG : null, at = i => G && G.i === i ? G.t : st.slices[i].start;
+  const ord = st.slices.map((_, i) => i).sort((p, q) => at(p) - at(q)), row = {}; ord.forEach((i, k) => row[i] = k % 2); cv._row = row;
+  const tag = i => {
+    const sel = i === st.selSlice, t = at(i), x = X(t), w = Math.max(2, st.slices[i].aLen / (b - a) * W); if (x < -20 || x > W + 20) return;
+    c.fillStyle = `hsla(${hue(i)} 90% 60% / ${sel ? .55 : .3})`; c.fillRect(x, 0, w, FH); c.fillStyle = sel ? '#fff' : `hsl(${hue(i)} 90% 60%)`; c.fillRect(x, 0, sel ? 2.5 : 1.5, sel ? H : FH + 2 + row[i] * 14);
+    const tw = sel ? 22 : 17, th = sel ? 26 : 13, tx = Math.max(0, Math.min(W - tw, x)), ty = sel ? FH + 3 : FH + 3 + row[i] * 14; c.fillRect(tx, ty, tw, th); c.fillStyle = '#000'; c.font = `bold ${sel ? 14 : 10}px sans-serif`; c.textAlign = 'center'; c.fillText(i + 1, tx + tw / 2, ty + (sel ? 18 : 10)); c.textAlign = 'left';
+  };
+  ord.forEach(i => { if (i !== st.selSlice) tag(i); }); if (st.slices[st.selSlice]) tag(st.selSlice);
+  const L = $('#mapInfo'); if (L) { const i = G ? G.i : st.selSlice, sl = st.slices[i]; let h = ''; if (sl) { const t = at(i), x = srcAt(t), q = t - x.off; h = `Пэд ${i + 1} · ${st.srcs.length > 1 ? 'видео ' + (st.srcs.indexOf(x) + 1) + ' · ' : ''}${Math.floor(q / 60)}:${(q % 60).toFixed(1).padStart(4, '0').replace('.', ',')}`; } if (L.textContent !== h) L.textContent = h; }
+}
+function padUndoPush() { st.padU.push(snapVariant()); if (st.padU.length > 40) st.padU.shift(); }
+function padUndo() { const h = st.padU.pop(); if (!h) return; st.markers = h.markers; st.sopt = h.sopt; st.mlock = h.mlock; seView = null; refresh(true); renderSliceEd(); }
+function placePad(i, t) {   // слайс переезжает целиком: номер пэда, длина и звук остаются
+  const sl = st.slices[i], k0 = skey(st.markers[i]); if (!sl) return; const x = srcAt(t), so = Object.assign({}, st.sopt[k0] || {}), end = x.off + x.dur;
+  t = Math.max(x.off, Math.min(end - Math.min(sl.aLen, x.dur * 0.5) - 0.01, t)); if (!so.len) so.len = Math.round(sl.aLen * 1000); delete so.s;
+  const lock = st.mlock[k0]; if (st.markers.filter(q => skey(q) === k0).length < 2) { delete st.sopt[k0]; delete st.mlock[k0]; }
+  while (st.markers.some((q, j) => j !== i && skey(q) === skey(t))) t += 0.001;
+  st.markers[i] = t; st.sopt[skey(t)] = so; if (lock) st.mlock[skey(t)] = lock;
+  seView = null; refresh(true); renderSliceEd();
+}
+const allMoments = () => st.cAll = st.cAll || momentZones(0, st.dur, 'hits').flatMap(z => z.c);
+function magnet(t, r) { let b = null; for (const o of allMoments()) { const d = Math.abs(o.t - PRE - t); if (d < r && o.s > 0.12 && (!b || o.s * (1 - d / r / 2) > b.v)) b = { t: o.t, v: o.s * (1 - d / r / 2) }; } return b ? Math.max(0, refineOnset(b.t) - PRE) : t; }
+let scrBusy = false, scrNext = null, scrTm = 0, scrSnd = 0;
+function scrubEnd() { clearTimeout(scrTm); const s = st.scrub; st.scrub = null; scrNext = null; if (s && s.el) try { s.el.pause(); } catch (e) {} }
+async function scrubTo(t) {   // картинка под пальцем: сразу мелкий кадр, следом чёткий
+  if (st.audioOnly) return; clearTimeout(scrTm); st.scrub = { t, hold: true, el: st.scrub && st.scrub.el }; scrNext = t; if (scrBusy) return; scrBusy = true;
+  while (scrNext !== null) { const q = scrNext, x = srcAt(q); scrNext = null; if (!x.v3) break; if (st.scrub && st.scrub.el && st.scrub.el !== x.v3) st.scrub.el = null; await Promise.race([seek(x.v3, Math.min(x.dur - 0.03, q - x.off)), new Promise(r => setTimeout(r, 700))]); if (st.scrub) st.scrub.el = x.v3; }
+  scrBusy = false;
+}
+function scrubSound(t) { const ctx = ac(); if (seq.timer || st.playing || ctx.currentTime - scrSnd < 0.09) return; scrSnd = ctx.currentTime; const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = st.buf; g.gain.setValueAtTime(0, scrSnd); g.gain.linearRampToValueAtTime(0.6, scrSnd + 0.01); g.gain.linearRampToValueAtTime(0, scrSnd + 0.11); s.connect(g); g.connect(OUT(ctx)); s.start(scrSnd, Math.max(0, t), 0.12); }
+function movePad(i, t) {   // поставить, сыграть и сразу показать новое место (кадры пэда ещё готовятся)
+  padUndoPush(); placePad(i, t); scrubEnd(); tapPad(i); const sl = st.slices[i]; if (st.audioOnly || seq.timer || st.playing) return;
+  const x = srcAt(sl.start), v = x.v3; if (!v) return; const my = st.scrub = { t: sl.start, el: null };
+  seek(v, sl.start - x.off).then(() => { if (st.scrub !== my) return; my.el = v; v.playbackRate = 1; v.play().catch(() => {}); scrTm = setTimeout(() => { if (st.scrub === my) scrubEnd(); }, Math.max(450, sl.aLen * 1000)); }); scrTm = setTimeout(() => { if (st.scrub === my) scrubEnd(); }, 2500);
+}
+function jumpPad(i) {   // 🎲 пэд: другой яркий момент, где ещё никого нет
+  if (!st.slices[i]) return; const cur = st.markers[i], far = Math.min(1, st.dur * 0.05), c = allMoments().filter(o => o.s > 0.15 && Math.abs(o.t - cur) > far && !st.markers.some((q, j) => j !== i && Math.abs(q - o.t) < 0.2)); if (!c.length) return;
+  const w = c.map(o => Math.pow(o.s * (0.5 + 0.5 * Math.min(2.5, o.e)), 2)); let r = Math.random() * w.reduce((x, y) => x + y, 0), k = 0; while (k < c.length - 1 && (r -= w[k]) > 0) k++;
+  movePad(i, Math.max(0, refineOnset(c[k].t) - PRE));
+}
+(() => {
+  const cv = $('#padMap'), pts = new Map(), V = () => mapV || [0, st.dur], tAt = x => { const r = cv.getBoundingClientRect(), [a, b] = V(); return a + (x - r.left) / r.width * (b - a); };
+  const pinch = () => { const [p, q] = [...pts.values()], r = cv.getBoundingClientRect(); return { d: Math.max(12, Math.abs(p - q)), f: ((p + q) / 2 - r.left) / r.width }; };
+  const setV = (a, n) => { n = Math.max(1, Math.min(st.dur, n)); a = Math.max(0, Math.min(st.dur - n, a)); mapV = n >= st.dur - 0.01 ? null : [a, a + n]; drawMap(); };
+  const near = e => { const r = cv.getBoundingClientRect(), [a, b] = V(), x = e.clientX - r.left, y = e.clientY - r.top, FH = r.height - 30; if (y < FH - 2) return -1; let k = -1, d = 26; st.slices.forEach((sl, i) => { const sel = i === st.selSlice, w = sel ? 11 : 8, tx = Math.min(r.width - w, Math.max(w, (sl.start - a) / (b - a) * r.width + w)), ty = sel ? y : FH + 9 + (cv._row ? cv._row[i] : 0) * 14, q = Math.hypot(tx - x, (ty - y) * 0.8); if (q < d) { d = q; k = i; } }); return k; };
+  cv.addEventListener('pointerdown', e => {
+    if (!st.slices.length || pts.size > 1) return; e.preventDefault(); pts.set(e.pointerId, e.clientX); try { cv.setPointerCapture(e.pointerId); } catch (_) {}
+    if (pts.size === 2) { if (mapG && mapG.moved) { pts.delete(e.pointerId); return; } const p = pinch(), [a, b] = V(); mapG = { pin: 1, d: p.d, span: b - a, at: a + p.f * (b - a) }; return; }
+    const k = near(e), i = k < 0 ? Math.min(st.selSlice, st.slices.length - 1) : k; mapG = { i, tag: k >= 0, x: e.clientX, off: k >= 0 ? st.slices[i].start - tAt(e.clientX) : 0, moved: false };
+  });
+  cv.addEventListener('pointermove', e => {
+    if (!pts.has(e.pointerId) || !mapG) return; pts.set(e.pointerId, e.clientX); const g = mapG;
+    if (g.pin) { if (pts.size === 2) { const p = pinch(), n = Math.max(1, Math.min(st.dur, g.span * g.d / p.d)); setV(g.at - p.f * n, n); } return; }
+    if (!g.moved && Math.abs(e.clientX - g.x) < 5) return; if (!g.moved) { g.moved = true; if (st.selSlice !== g.i) { st.selSlice = g.i; renderSliceEd(); } }
+    g.t = Math.max(0, Math.min(st.dur - 0.05, tAt(e.clientX) + g.off)); drawMap(); scrubTo(g.t); scrubSound(g.t);
+  });
+  const up = e => {
+    if (!pts.delete(e.pointerId) || !mapG) return; const g = mapG; if (g.pin) { if (!pts.size) mapG = null; return; } mapG = null;
+    if (e.type === 'pointercancel') { scrubEnd(); drawMap(); return; }
+    if (g.tag && !g.moved) { tapPad(g.i); drawMap(); return; }
+    const [a, b] = V(), r = Math.min(0.35, (b - a) / cv.clientWidth * 7); movePad(g.i, magnet(g.moved ? g.t : tAt(e.clientX), r));
+  };
+  cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+  cv.addEventListener('wheel', e => { e.preventDefault(); const [a, b] = V(), t = tAt(e.clientX), n = Math.max(1, Math.min(st.dur, (b - a) * Math.exp(e.deltaY * 0.002))); setV(t - (t - a) * n / (b - a), n); }, { passive: false });
+  $('#mapOne').onclick = () => jumpPad(st.selSlice);
+  $('#mapAll').onclick = () => { if (!st.buf) return; padUndoPush(); st.selSlice = 0; seView = null; autoSlice(1 + Math.floor(Math.random() * 1e6)); renderSliceEd(); };
+  window.addEventListener('resize', drawMap);
+})();
 const padTimers = {};
 function flash(i) {
   const el = document.querySelector(`.pad[data-i="${i}"]`); if (!el) return;
@@ -1754,7 +1874,7 @@ function loop() {
   const c = $('#stage').getContext('2d');
   const vis = st.visual;
   let f = null;
-  const gridOn = !st.audioOnly && O().vmode === 'grid' && !(vis && vis.intro);
+  const scr = !st.audioOnly && st.scrub, gridOn = !scr && !st.audioOnly && O().vmode === 'grid' && !(vis && vis.intro);
   const [SW, SH] = gridOn ? gridDims(st.pw, st.ph) : [st.pw, st.ph];
   if (c.canvas.width !== SW || c.canvas.height !== SH) { c.canvas.width = SW; c.canvas.height = SH; $('#stageWrap').style.aspectRatio = SW + '/' + SH; }
   if (gridOn) {
@@ -1762,6 +1882,7 @@ function loop() {
     if (st.gridCv.width !== SW || st.gridCv.height !== SH) { st.gridCv.width = SW; st.gridCv.height = SH; }
     drawGrid(st.gridCv.getContext('2d'), SW, SH, t, i => st.cell[i]); f = st.gridCv;
   }
+  else if (scr) { if (scr.el) fitDraw(c, scr.el, st.pw, st.ph); else { const q = filmAt(scr.t); if (q) fitDraw(c, q, st.pw, st.ph, false); } }
   else if (st.audioOnly) drawAudioStage(c, vis, t);
   else if (vis && vis.intro && vis.el) fitDraw(c, vis.el, st.pw, st.ph);
   else if (vis && st.slices[vis.i]) { const sl = st.slices[vis.i]; f = frameAt(sl.start + (sl.rv ? slOff(sl, t - vis.when, vis.lf) : Math.max(0, Math.min(Math.max(sl.vLen, vis.x || 0), vis.d || 1e9, slOff(sl, t - vis.when, vis.lf))))); }
@@ -1823,7 +1944,7 @@ function nearMarker(x) { let best = -1, bd = 7; st.markers.forEach((m, i) => { c
 wave.addEventListener('mousedown', e => {
   if (!st.mono || e.button !== 0) return;
   const x = e.offsetX, mi = nearMarker(x);
-  drag = mi >= 0 ? { type: 'marker', i: mi, x0: x, moved: false } : { type: 'sel', x0: x, t0: x2t(x), moved: false };
+  drag = mi >= 0 ? { type: 'marker', i: mi, o: st.markers[mi], x0: x, moved: false } : { type: 'sel', x0: x, t0: x2t(x), moved: false };
 });
 window.addEventListener('mousemove', e => {
   if (!drag) return;
@@ -1836,10 +1957,10 @@ window.addEventListener('mousemove', e => {
 window.addEventListener('mouseup', e => {
   if (!drag) return;
   const d = drag; drag = null;
-  if (d.type === 'marker') { if (d.moved) { st.markers.sort((a, b) => a - b); refresh(true); } else auditionAt(st.markers[d.i]); return; }
+  if (d.type === 'marker') { if (d.moved) { const t = st.markers[d.i]; st.markers[d.i] = d.o; padUndoPush(); placePad(d.i, t); } else auditionAt(st.markers[d.i]); return; }
   if (!d.moved) {
     st.sel = null;
-    st.markers.push(Math.max(0, d.t0)); st.markers.sort((a, b) => a - b); refresh(true);
+    const m = st.markers, t = Math.max(0, d.t0), inOrder = m.every((x, i) => !i || x >= m[i - 1]); if (inOrder) { m.push(t); m.sort((a, b) => a - b); } else m.push(t); refresh(true);
   } else drawWave();
 });
 wave.addEventListener('contextmenu', e => {
@@ -1893,7 +2014,7 @@ function drawPads() {
       c.drawImage(f, (120 - f.width * s) / 2, (120 - f.height * s) / 2, f.width * s, f.height * s);
     }
   });
-  $('#baseName').textContent = noteName(o.base); bcStripDraw();
+  $('#baseName').textContent = noteName(o.base); bcStripDraw(); drawMap();
 }
 
 /* ---------------- take strip ---------------- */
@@ -2258,7 +2379,7 @@ function renderSliceEd() {
   $('#seLv').textContent = 'длина ' + ms(sl.aLen * 1000); $('#seLms').value = Math.round(sl.aLen * 1000);
   renderSliceFx();
   $('#seLock').textContent = st.mlock[skey(st.markers[st.selSlice])] ? (BC === 'phone' ? '🔒' : '🔒 слайс держится') : (BC === 'phone' ? '🔓' : '🔓 держать слайс');
-  if (seFor !== st.selSlice) { seFor = st.selSlice; if (seView && (sl.start < seView[0] - 0.001 || sl.start + sl.aLen > seView[1] + 0.001)) seView = null; bcStripSel(); }
+  if (seFor !== st.selSlice) { seFor = st.selSlice; if (seView && (sl.start < seView[0] - 0.001 || sl.start + sl.aLen > seView[1] + 0.001)) seView = null; bcStripSel(); drawMap(); }
   drawSeWave();
   $('#seA').value = invMs(sl.A * 1000, 1, 3000); $('#seAv').textContent = ms(sl.A * 1000);
   $('#seD').value = invMs(sl.D * 1000, 1, 3000); $('#seDv').textContent = sl.D ? ms(sl.D * 1000) : '0 с';
@@ -2347,7 +2468,7 @@ function drawSeWave() {
   st.slices.forEach((q, j) => {          // соседние слайсы: цвет пэда и номер
     if (!q || j === st.selSlice) return; const x = X(q.start), x1 = X(q.start + q.aLen); if (x1 < 0 || x > W) return;
     c.fillStyle = `hsla(${hue(j)} 80% 60% / .13)`; c.fillRect(x, 0, x1 - x, H); c.fillStyle = `hsl(${hue(j)} 80% 60%)`; c.fillRect(x, 0, 1, H);
-    const nx = st.slices[j + 1]; if (nx && X(nx.start) - x < 13) return; c.font = '10px sans-serif'; c.fillText(j + 1, x + 3, H - 5);
+    if (st.slices.some((z, y) => z && y !== j && z.start > q.start && X(z.start) - x < 13)) return; c.font = '10px sans-serif'; c.fillText(j + 1, x + 3, H - 5);
   });
   c.fillStyle = '#fff'; c.font = 'bold 11px sans-serif'; c.fillText(st.selSlice + 1, Math.max(3, X(s0) + 3), H - 5);
   const whole = b - a >= st.dur - 0.01; $('#seFull').classList.toggle('on', whole); $('#seOne').classList.toggle('on', !seView);
@@ -2425,7 +2546,7 @@ function showTab(t) {
   document.querySelectorAll('.pane').forEach(p => p.classList.toggle('hidden', p.dataset.pane !== t));
   document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
   if (BC && t === 'settings') ['midi', 'help'].forEach(n => $(`[data-pane=${n}]`).classList.remove('hidden'));
-  if (BC) bcPages(t);
+  if (BC) bcPages(t); drawMap();
   if (t === 'slice') drawWave();
   if (t === 'pads') renderSliceEd();
   if (t === 'dm') { if (st.slices.length && kitBroken()) autoKit(false); if (!dm.feats && st.slices.length) analyze(); dmRenderAll(); }
@@ -3892,15 +4013,15 @@ function bcIcons() {
   $('#recBtn').innerHTML = '<span class="rdot"></span>'; $('#recBtn').title = 'Запись';
   P.onclick = e => { e.stopImmediatePropagation(); if (seq.timer || st.playing || st.rec) $('#stopBtn').click(); else $('#dmPlay').click(); bcPaint(); };
   let lastU = st.undo, last = 'take';
-  document.addEventListener('click', e => { if (e.target.closest && e.target.closest('#dmMut,#mutTop')) last = 'mut'; }, true);
+  document.addEventListener('click', e => { if (e.target.closest && e.target.closest('#dmMut,#mutTop')) last = 'mut'; }, true); let lastP = 0;
   const mutU = () => mh.i > 0, takeU = () => !$('#undoBtn').disabled;
-  u.onclick = () => { ((last === 'mut' && mutU()) || !takeU()) ? histGo(-1) : $('#undoBtn').click(); bcPaint(); };
+  u.onclick = () => { if (st.padU.length && (last === 'pad' || !(mutU() || takeU()))) padUndo(); else ((last === 'mut' && mutU()) || !takeU()) ? histGo(-1) : $('#undoBtn').click(); bcPaint(); };
   r.onclick = () => { histGo(1); bcPaint(); };
   function bcPaint() {
     if (st.undo !== lastU) { lastU = st.undo; last = 'take'; }
     const on = !!(seq.timer || st.playing || st.rec); if (P.dataset.on !== String(on)) { P.dataset.on = on; P.innerHTML = SV(on ? IK.stop : IK.play); P.classList.toggle('on', on); }
     tp.classList.toggle('bcGone', !st.take.length); tp.classList.toggle('on', !!st.playing);
-    u.disabled = !(mutU() || takeU()); r.classList.toggle('bcGone', !(mh.i < mh.list.length - 1)); P.disabled = !st.slices.length;
+    if (st.padU.length > lastP) last = 'pad'; lastP = st.padU.length; if (last === 'pad' && !lastP) last = 'mut'; u.disabled = !(mutU() || takeU() || lastP); r.classList.toggle('bcGone', !(mh.i < mh.list.length - 1)); P.disabled = !st.slices.length;
     if (document.body.classList.contains('bcFull')) { const f = $('#fsPlay'); if (f.dataset.on !== String(on)) { f.dataset.on = on; f.innerHTML = SV(on ? IK.stop : IK.play); if (!on) document.body.classList.remove('fsIdle'); } $('#fsWhat').classList.toggle('bcGone', !st.take.length); $('#fsWhat').textContent = fsW === 'take' ? 'Дубль' : 'Драм'; }
   }
   if (BC === 'phone') {
@@ -3992,7 +4113,7 @@ function bcPages(t) {
   const dmAdd = $('#dmAddLane') && $('#dmAddLane').parentNode;
   const left = document.body.classList.contains('bc-land') && BC === 'pad'; if (!$('#bcStrip')) bcStripDraw(); const strip = $('#bcStrip');
   const map = {
-    pads: [left ? null : ['Пэды', [$('#banks')]], ['Пэд', [left ? null : strip, se, ...seRows.filter(r => !r.classList.contains('sfx'))]], ['Звук', [left ? null : strip, se, se.querySelector('.gl'), sfx[0]]], ['FX пэда', [left ? null : strip, se, se.querySelector('.gl'), sfx[1]]]],
+    pads: [left ? null : ['Пэды', [$('#mapBox'), $('#banks')]], ['Пэд', [left ? null : strip, se, ...seRows.filter(r => !r.classList.contains('sfx'))]], ['Звук', [left ? null : strip, se, se.querySelector('.gl'), sfx[0]]], ['FX пэда', [left ? null : strip, se, se.querySelector('.gl'), sfx[1]]]],
     slice: [['Нарезка', [$('#wave'), grp('slice', 'Нарезка')]], ['Длины', [$('#wave'), grp('slice', 'Длины')]]],
     dm: [['Сетка', [$('.dmbar'), $('.dmwrap'), dmAdd]], ['Стиль', [grp('dm', 'Стиль'), grp('dm', 'Грув'), grp('dm', 'Сбивки')]], ['Мутация', [grp('dm', 'Мутация'), grp('dm', 'Вывод')]], ['Кит', [grp('dm', 'Кит')]], ['Карта', [grp('dm', 'Карта')]]],
     fx: fx.length ? [[fxName(fx[0]) + '…' + fxName(fx[half - 1]), fx.slice(0, half)], [fxName(fx[half]) + '…' + fxName(fx[fx.length - 1]), fx.slice(half)]] : [],
@@ -4008,24 +4129,24 @@ function bcPages(t) {
   const all = new Set(list.flatMap(([, els]) => els)), on = new Set(list.find(([n]) => n === cur)[1]);
   // прячем всё из других страниц; предка, у которого внутри что-то показано, не трогаем
   for (const e of all) if (!on.has(e) && ![...on].some(x => e.contains(x))) e.classList.add('bcOff');
-  for (const [n] of list) { const x = document.createElement('button'); x.textContent = n; x.classList.toggle('on', n === cur); x.onclick = () => { bcPage[t] = n; bcPages(t); drawWave(); drawSeWave && drawSeWave(); bcStripSel(); }; sub.appendChild(x); }
+  for (const [n] of list) { const x = document.createElement('button'); x.textContent = n; x.classList.toggle('on', n === cur); x.onclick = () => { bcPage[t] = n; bcPages(t); drawWave(); drawSeWave && drawSeWave(); bcStripSel(); drawMap(); }; sub.appendChild(x); }
   document.querySelectorAll('.pane:not(.hidden)').forEach(p => p.scrollTop = 0);
 }
 function bcPlace() {
   const land = innerWidth > innerHeight, left = land && BC === 'pad';
   document.body.classList.toggle('bc-land', land);
   const banks = $('#banks'), want = left ? $('aside .stick') : $('[data-pane=pads]');
-  if (left ? banks.parentNode !== want : want.firstElementChild !== banks) { if (left) want.appendChild(banks); else want.prepend(banks); }
+  if (left ? banks.parentNode !== want : want.firstElementChild !== $('#mapBox')) { if (left) want.append($('#mapBox'), banks); else want.prepend($('#mapBox'), banks); }
   const pl = $('#tabs [data-tab=pads] .tl'); if (pl) pl.textContent = left ? 'Пэд' : 'Пэды';
   const on = $('#tabs button.on'); if (on) bcPages(on.dataset.tab);
-  requestAnimationFrame(() => { drawWave(); drawTake(); });
+  requestAnimationFrame(() => { drawWave(); drawTake(); drawMap(); });
 }
 bcInit();
 if (!inHost() && !lostLoad) setTimeout(resumeBtn, 0);
 if (!inHost() && window.indexedDB) outbox.get().then(f => f && outBar(f));
 showTab((() => { let t = 'slice'; try { t = localStorage.getItem('vslicer:tab') || (BC ? 'pads' : 'slice'); } catch (e) {} if (BC && (t === 'midi' || t === 'help')) t = 'settings'; if (!BC && t === 'fx') t = 'slice'; return t; })());
 
-window.__vs = { seView: () => seView, seCalcView, setSe: (a, n) => { seView = [a, a + n]; drawSeWave(); }, wsola, resampleLin, bakeSlice, st, sync, dm, seq, autoKit, loadPattern, patternEvents, dmToTake, onMidi, hit, processed, renderMovie, exportFcpxml, autoSlice, writeMidi, parseMidi, writeMov, timeline, renderAudio };
+window.__vs = { placePad, movePad, jumpPad, padUndo, drawMap, mapView: () => mapV, seView: () => seView, seCalcView, setSe: (a, n) => { seView = [a, a + n]; drawSeWave(); }, wsola, resampleLin, bakeSlice, st, sync, dm, seq, autoKit, loadPattern, patternEvents, dmToTake, onMidi, hit, processed, renderMovie, exportFcpxml, autoSlice, writeMidi, parseMidi, writeMov, timeline, renderAudio };
 </script>
 </body>
 </html>
