@@ -294,7 +294,7 @@ body.bc.bc-phone .bpmbox>span{display:none}body.bc.bc-phone .bpmbox{padding:0 4p
 body.bc #bcTakeBar{position:relative}body.bc #bcTakeBar #take{height:20px!important}body.bc #bcTakeBar #tstatus{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:transparent;font-size:10px;color:var(--mut);pointer-events:none;white-space:nowrap;overflow:hidden;text-shadow:0 0 3px #000}
 body.bc #dmBrush button,body.bc #dmClear{min-height:34px!important;height:34px;padding:0!important;display:flex;align-items:center;justify-content:center}
 body.bc #dmBrush svg,body.bc #dmClear svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
-body.bc #dmBrush button.on{background:#3a2a31!important;box-shadow:inset 0 -3px 0 var(--acc)}body.bc #dmClear{flex:none!important;width:44px;color:var(--mut)}
+body.bc #dmBrush button{flex-direction:column;gap:1px}body.bc #dmBrush button,body.bc #dmBrush #dmClear{height:38px}body.bc #dmBrush small{font-size:9px;line-height:1;letter-spacing:-.2px;white-space:nowrap;color:var(--mut);pointer-events:none}body.bc #dmBrush button.on small{color:#f4b3c6}body.bc-pad #dmBrush small{font-size:11px;letter-spacing:0}body.bc-pad #dmBrush button,body.bc-pad #dmBrush #dmClear{height:44px}body.bc #dmBrush button.on{background:#3a2a31!important;box-shadow:inset 0 -3px 0 var(--acc)}body.bc #dmClear{flex:none!important;width:44px;color:var(--mut)}
 body.bc #bcMut{gap:1px;order:4!important}body.bc #bcMut .bclk,body.bc #bcMut .bclt{height:32px}body.bc #bcMut .bclt{padding-right:8px}
 body.bc #bcMut #bcTail{order:0;flex:1;width:auto;padding:0 8px;height:32px;margin:0}body.bc #bcTail label{font-size:11px;color:var(--mut)}
 body.bc #bcLane .dl,body.bc #bcLane .dl>*{height:34px!important}body.bc #bcLane .ps{height:28px}body.bc #bcPgs button,body.bc #bcPgs .bcLen{min-height:28px!important;height:28px}
@@ -309,7 +309,7 @@ body.bc-phone .fxon{min-height:30px;font-size:12px}body.bc-phone .knob{width:44p
 body.bc main{align-items:stretch}
 #mapBox{flex:0 0 auto;margin-bottom:8px}body:not(.bc) #mapBox{position:sticky;top:54px;z-index:4;background:var(--panel);padding:6px 0 8px}#padMap{width:100%;height:86px;display:block;touch-action:none;cursor:grab}#mapBox .mb{display:flex;gap:1px;align-items:stretch}#mapInfo{flex:1;align-self:center;font-size:12px;font-variant-numeric:tabular-nums;color:var(--mut);padding:0 6px}
 body.bc #mapBox{margin:0}body.bc-pad #padMap{height:104px}@media (max-height:640px){body.bc-phone #padMap{height:72px}}
-#seZoom{display:flex;gap:1px;align-items:stretch}#seZoom button{min-width:40px}#seZoom .sp{flex:1}
+#seZoom{display:flex;gap:1px;align-items:stretch}#seZoom button{min-width:40px}#seZoom .sp{flex:1}#cutLock{margin-left:8px;font-weight:600}#cutLock.on{background:#e87a9c;color:#111}.lk{opacity:.35}
 #bcStrip{flex:0 0 auto;display:none;gap:2px;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
 body.bc #bcStrip:not(.bcOff){display:flex}#bcStrip::-webkit-scrollbar{display:none}
 #bcStrip .mp{position:relative;flex:0 0 48px;height:48px;overflow:hidden;background:#262626;border-top:3px solid var(--c);opacity:.6;cursor:pointer;user-select:none;-webkit-user-select:none}
@@ -459,7 +459,7 @@ body.bc-pad aside .stick{height:34dvh}
           <span class="num" id="seLv" style="margin-left:auto"></span> <input type="number" id="seLms" min="20" max="8000" step="10" style="width:70px" title="Длина слайса в миллисекундах — впиши число"> мс
         </div>
         <div class="sew"><canvas id="seWave"></canvas></div>
-        <div id="seZoom"><button id="seOut" class="mini" aria-label="Отдалить">−</button><button id="seIn" class="mini" aria-label="Приблизить">+</button><span class="sp"></span><button id="seOne" class="mini">пэд</button><button id="seFull" class="mini">весь трек</button></div>
+        <div id="seZoom"><button id="seOut" class="mini" aria-label="Отдалить">−</button><button id="seIn" class="mini" aria-label="Приблизить">+</button><button id="cutLock" class="mini" title="Замок нарезки: никакая случайность не тронет пэды" aria-pressed="false">🔓 нарезка</button><span class="sp"></span><button id="seOne" class="mini">пэд</button><button id="seFull" class="mini">весь трек</button></div>
         <div class="row adsr">
           <span class="gl" style="margin:0">ADSR</span>
           <label>A <input type="range" id="seA" min="0" max="100" value="0"> <span id="seAv" class="num"></span></label>
@@ -806,17 +806,17 @@ async function loadVideos(files, append, forceAudio) {
   for (let i = 0; i < n; i++) { let q = 0; for (let j = i * h; j < (i + 1) * h; j++) q += st.mono[j] * st.mono[j]; st.env[i] = Math.sqrt(q / h); }
   st.view = [0, st.dur]; st.sel = null;
   if (replaced) {
-    st.markers = []; st.take = []; st.auto = []; st.p0 = null; st.undo = null; st.sopt = {}; st.selSlice = 0; st.mlock = {}; st.avar = { hist: [], pos: -1 }; st.padU = [];
+    st.markers = []; st.take = []; st.auto = []; st.p0 = null; st.undo = null; st.sopt = {}; st.selSlice = 0; st.mlock = {}; st.cutLock = false; st.avar = { hist: [], pos: -1 }; st.padU = [];
     st.cacheToken++; st.fstore.forEach(f => f.bmp.close()); st.fstore = []; st.covered = [];
     $('#introB').value = 0;
   }
   ['#recBtn', '#playBtn', '#dmPlayTop', '#autoBtn', '#varBtn', '#lenBtn', '#clearBtn', '#selPlayBtn', '#renderBtn', '#fcpBtn', '#midOutBtn', '#zipBtn', '#midInBtn', '#saveBtn', '#loadBtn'].forEach(q => $(q).disabled = false);
   if (st.srcs.length > 1) $('#acount').value = MAXPADS;
-  st.cAll = null; filmBuild();
+  st.cAll = null; filmBuild(); cutUI();
   if (replaced) { if (!restoreProject()) { autoSlice(1); autoKit(false); } else if (kitBroken()) autoKit(false); }
-  else if (st.take.length || Object.keys(st.mlock).length || st.padU.length) {   // дубль или ручная работа — старые пэды не трогаем, новые раскидываем по новому видео
+  else if (st.cutLock || st.take.length || Object.keys(st.mlock).length || st.padU.length) {   // дубль или ручная работа — старые пэды не трогаем, новые раскидываем по новому видео
     const room = MAXPADS - st.markers.length;
-    if (room > 0) { st.sel = { a: st.srcs[before].off, b: st.dur }; autoSlice(1, room); st.sel = null; dm.feats = null; }
+    if (room > 0) { const own = st.mlock; if (st.cutLock) { st.mlock = { ...own }; st.markers.forEach(m => st.mlock[skey(m)] = 1); } st.sel = { a: st.srcs[before].off, b: st.dur }; autoSlice(1, room); st.sel = null; dm.feats = null; if (st.cutLock) { st.mlock = own; st.avar.hist[st.avar.pos].mlock = { ...own }; } }
     else setStatus('#pstatus', 'Все 32 пэда заняты. «🎲 все» раскидает их и по новому видео.');
   } else { st.markers = []; st.sopt = {}; st.avar = { hist: [], pos: -1 }; autoSlice(1); autoKit(false, true); }
   setStatus('#wstatus', `<b>${fmt(st.dur)}</b> · ${st.srcs.length > 1 ? st.srcs.length + ' видео подряд' : st.vw + '×' + st.vh}. Клик — метка · правый клик — удалить · протянуть — выделить · колесо — зум.`);
@@ -825,6 +825,14 @@ async function loadVideos(files, append, forceAudio) {
 
 /* ---------------- slicing ---------------- */
 st.mlock = {}; st.avar = { hist: [], pos: -1 }; st.padU = [];
+// замок нарезки: пока закрыт, места, длины и звук пэдов меняет только рука, никакая случайность
+st.cutLock = false;
+function cutNo() { if (!st.cutLock) return false; const h = '🔒 Нарезка под замком. Снять: вкладка «Пэд», кнопка «🔒 нарезка».'; setStatus('#pstatus', h); setStatus('#wstatus', h); return true; }
+function cutUI() {
+  const on = !!st.cutLock, b = $('#cutLock'); b.textContent = on ? '🔒 нарезка' : '🔓 нарезка'; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on);
+  ['mapOne', 'mapAll', 'autoBtn', 'varBtn', 'vPrev', 'vNext', 'lenBtn', 'clearBtn'].forEach(q => $('#' + q).classList.toggle('lk', on));
+  ['lenVar', 'lenStr', 'lenCap', 'lenMin', 'lenMax', 'lenScale', 'lenCut', 'lenFade'].forEach(q => { const e = $('#' + q); e.disabled = on; e.classList.toggle('lk', on); });
+}
 const mkRng = seed => { let x = (seed >>> 0) || 1; return () => (x = (Math.imul(x, 1664525) + 1013904223) >>> 0) / 4294967296; };
 function onsetCands(a, b, mode) {   // every rise of energy, strength measured against the loudness around it
   const h = st.envHop, env = st.env, n = env.length, d = new Float32Array(n), cs = new Float64Array(n + 1);
@@ -904,17 +912,17 @@ function momentZones(a, b, mode) {   // видео по отдельности: 
 }
 function snapVariant() { return { markers: st.markers.slice(), sopt: JSON.parse(JSON.stringify(st.sopt)), mlock: { ...st.mlock } }; }
 function pushVariant() { const v = st.avar; v.hist = v.hist.slice(0, v.pos + 1); v.hist.push(snapVariant()); if (v.hist.length > 60) v.hist.shift(); v.pos = v.hist.length - 1; varUI(); }
-function gotoVariant(p) { const v = st.avar; if (p < 0 || p >= v.hist.length) return; v.pos = p; const h = v.hist[p]; st.markers = h.markers.slice(); st.sopt = JSON.parse(JSON.stringify(h.sopt)); st.mlock = { ...h.mlock }; st.selSlice = 0; refresh(true); renderSliceEd(); varUI(); }
+function gotoVariant(p) { const v = st.avar; if (cutNo() || p < 0 || p >= v.hist.length) return; v.pos = p; const h = v.hist[p]; st.markers = h.markers.slice(); st.sopt = JSON.parse(JSON.stringify(h.sopt)); st.mlock = { ...h.mlock }; st.selSlice = 0; refresh(true); renderSliceEd(); varUI(); }
 function varUI() { const v = st.avar; $('#vInfo').textContent = v.hist.length ? `вариант ${v.pos + 1} из ${v.hist.length}` : ''; $('#vPrev').disabled = v.pos <= 0; $('#vNext').disabled = v.pos >= v.hist.length - 1; $('#varBtn').disabled = !st.buf; }
 function autoSlice(seed, count) {
-  if (!st.env) return; seed = +seed || 1;
+  if (!st.env || (!count && cutNo())) return; seed = +seed || 1;   // count — только добавка пэдов со второго видео
   const a = st.sel ? st.sel.a : 0, b = st.sel ? st.sel.b : st.dur, N0 = Math.max(2, Math.min(MAXPADS, count || +$('#acount').value || 24));
   const inR = m => m >= a && m <= b;
   const keep = st.markers.filter(m => !inR(m) || st.mlock[skey(m)]);   // outside the range and locked ones stay
   const keptIn = keep.filter(inR), N = Math.max(keptIn.length, Math.min(N0, MAXPADS - (keep.length - keptIn.length)));   // меток не больше, чем пэдов
   const found = pickMarkers(a, b, N, keptIn, seed).map(t => Math.max(0, t - PRE));
   const gone = st.markers.filter(m => !keep.includes(m)); gone.forEach(m => delete st.sopt[skey(m)]);
-  st.markers = keep.concat(found).sort((x, y) => x - y);
+  st.markers = st.cutLock ? keep.concat(found.sort((x, y) => x - y)) : keep.concat(found).sort((x, y) => x - y);   // под замком номера пэдов не сдвигаются
   applyLengths(seed, true);
   if (st.markers.length > MAXPADS) setStatus('#pstatus', `Меток ${st.markers.length}, на пэды пошли первые ${MAXPADS}. Удали лишние или выдели кусок.`);
   pushVariant(); refresh(true);
@@ -1644,7 +1652,7 @@ async function filmBuild() {   // мелкие кадры всего клипа,
   const n = Math.min(40, Math.max(16, Math.round(st.dur / 4))), order = [...Array(n).keys()].sort((a, b) => (a % 4) - (b % 4) || a - b);
   for (const k of order) {
     while (st.scrub) { await new Promise(r => setTimeout(r, 200)); if (my !== filmTok) return; }
-    const t = (k + 0.5) / n * st.dur, x = srcAt(t), v = x.v3; if (!v || (st.visual && st.visual.intro)) continue;
+    const t = (k + 0.5) / n * st.dur, x = srcAt(t); if (!x) return; const v = x.v3; if (!v || (st.visual && st.visual.intro)) continue;
     await Promise.race([seek(v, Math.min(x.dur - 0.05, t - x.off)), new Promise(r => setTimeout(r, 1500))]); if (my !== filmTok) return;
     if (v.readyState < 2 || !v.videoWidth) continue;
     const cv = document.createElement('canvas'); cv.height = 96; cv.width = Math.max(24, Math.round(96 * st.pw / st.ph)); fitDraw(cv.getContext('2d'), v, cv.width, cv.height, false);
@@ -1652,7 +1660,7 @@ async function filmBuild() {   // мелкие кадры всего клипа,
   }
 }
 function drawMap() {
-  const cv = $('#padMap'); if (!cv || !cv.clientWidth || !st.mono) return;
+  const cv = $('#padMap'); if (!cv || !cv.clientWidth || !st.mono || !st.srcs.length) return;
   const dpr = devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight, FH = H - 30; if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
   const c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.fillStyle = '#101012'; c.fillRect(0, 0, W, H);
   if (mapV && mapV[1] > st.dur + 0.01) mapV = null;
@@ -1697,7 +1705,7 @@ function movePad(i, t) {   // поставить, сыграть и сразу �
   seek(v, sl.start - x.off).then(() => { if (st.scrub !== my) return; my.el = v; v.playbackRate = 1; v.play().catch(() => {}); scrTm = setTimeout(() => { if (st.scrub === my) scrubEnd(); }, Math.max(450, sl.aLen * 1000)); }); scrTm = setTimeout(() => { if (st.scrub === my) scrubEnd(); }, 2500);
 }
 function jumpPad(i) {   // 🎲 пэд: другой яркий момент, где ещё никого нет
-  if (!st.slices[i]) return; const cur = st.markers[i], far = Math.min(1, st.dur * 0.05), c = allMoments().filter(o => o.s > 0.15 && Math.abs(o.t - cur) > far && !st.markers.some((q, j) => j !== i && Math.abs(q - o.t) < 0.2)); if (!c.length) return;
+  if (!st.slices[i] || cutNo()) return; const cur = st.markers[i], far = Math.min(1, st.dur * 0.05), c = allMoments().filter(o => o.s > 0.15 && Math.abs(o.t - cur) > far && !st.markers.some((q, j) => j !== i && Math.abs(q - o.t) < 0.2)); if (!c.length) return;
   const w = c.map(o => Math.pow(o.s * (0.5 + 0.5 * Math.min(2.5, o.e)), 2)); let r = Math.random() * w.reduce((x, y) => x + y, 0), k = 0; while (k < c.length - 1 && (r -= w[k]) > 0) k++;
   movePad(i, Math.max(0, refineOnset(c[k].t) - PRE));
 }
@@ -1726,7 +1734,7 @@ function jumpPad(i) {   // 🎲 пэд: другой яркий момент, г
   cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
   cv.addEventListener('wheel', e => { e.preventDefault(); const [a, b] = V(), t = tAt(e.clientX), n = Math.max(1, Math.min(st.dur, (b - a) * Math.exp(e.deltaY * 0.002))); setV(t - (t - a) * n / (b - a), n); }, { passive: false });
   $('#mapOne').onclick = () => jumpPad(st.selSlice);
-  $('#mapAll').onclick = () => { if (!st.buf) return; padUndoPush(); st.selSlice = 0; seView = null; autoSlice(1 + Math.floor(Math.random() * 1e6)); renderSliceEd(); };
+  $('#mapAll').onclick = () => { if (!st.buf || cutNo()) return; padUndoPush(); st.selSlice = 0; seView = null; autoSlice(1 + Math.floor(Math.random() * 1e6)); renderSliceEd(); };
   window.addEventListener('resize', drawMap);
   $('[data-pane=pads]').prepend($('#mapBox'));   // карта всегда сверху вкладки
 })();
@@ -2379,7 +2387,7 @@ function renderSliceEd() {
   document.querySelectorAll('#seMode button').forEach(b => b.classList.toggle('on', b.dataset.m === sl.mode));
   $('#seLv').textContent = 'длина ' + ms(sl.aLen * 1000); $('#seLms').value = Math.round(sl.aLen * 1000);
   renderSliceFx();
-  $('#seLock').textContent = st.mlock[skey(st.markers[st.selSlice])] ? (BC === 'phone' ? '🔒' : '🔒 слайс держится') : (BC === 'phone' ? '🔓' : '🔓 держать слайс');
+  $('#seLock').textContent = st.mlock[skey(st.markers[st.selSlice])] ? (BC === 'phone' ? '🔒 пэд' : '🔒 слайс держится') : (BC === 'phone' ? '🔓 пэд' : '🔓 держать слайс');
   if (seFor !== st.selSlice) { seFor = st.selSlice; if (seView && (sl.start < seView[0] - 0.001 || sl.start + sl.aLen > seView[1] + 0.001)) seView = null; bcStripSel(); drawMap(); }
   drawSeWave();
   $('#seA').value = invMs(sl.A * 1000, 1, 3000); $('#seAv').textContent = ms(sl.A * 1000);
@@ -2579,10 +2587,11 @@ $('#autoBtn').onclick = () => autoSlice(1);
 $('#varBtn').onclick = () => autoSlice(1 + Math.floor(Math.random() * 1e6));
 $('#vPrev').onclick = () => gotoVariant(st.avar.pos - 1); $('#vNext').onclick = () => gotoVariant(st.avar.pos + 1);
 $('#amode').onchange = () => $('#agridL').classList.toggle('hidden', $('#amode').value !== 'grid');
-const relen = () => { applyLengths(st.avar.hist.length ? 1 + st.avar.pos : 1, false); refresh(true); renderSliceEd(); };
+const relen = () => { if (cutNo()) return; applyLengths(st.avar.hist.length ? 1 + st.avar.pos : 1, false); refresh(true); renderSliceEd(); };
 ['lenVar', 'lenStr', 'lenCap', 'lenMin', 'lenMax', 'lenScale', 'lenCut', 'lenFade'].forEach(id => $('#' + id).onchange = relen); $('#lenBtn').onclick = relen;
 $('#seLock').onclick = () => { const m = st.markers[st.selSlice]; if (m === undefined) return; const k = skey(m); if (st.mlock[k]) delete st.mlock[k]; else st.mlock[k] = 1; renderSliceEd(); drawWave(); saveProject(); };
-$('#clearBtn').onclick = () => { st.markers = st.sel ? st.markers.filter(m => m < st.sel.a || m > st.sel.b) : []; refresh(true); };
+$('#cutLock').onclick = () => { st.cutLock = !st.cutLock; cutUI(); saveProject(); setStatus('#pstatus', st.cutLock ? '🔒 Нарезка закрыта: кубики её не тронут, руками менять можно.' : '🔓 Нарезка открыта.'); };
+$('#clearBtn').onclick = () => { if (cutNo()) return; st.markers = st.sel ? st.markers.filter(m => m < st.sel.a || m > st.sel.b) : []; refresh(true); };
 $('#selPlayBtn').onclick = () => {
   if (!st.buf) return; const a = st.sel ? st.sel.a : 0, b = st.sel ? st.sel.b : st.dur;
   stopAll(); const ctx = ac(), s = ctx.createBufferSource(); s.buffer = st.buf; s.connect(OUT(ctx)); s.start(0, a, b - a); st.sched.push(s);
@@ -2621,7 +2630,7 @@ const CHECKS = ['metro', 'countin', 'overdub', 'choke', 'norm', 'introOn', 'sync
 function projectData() {
   const d = { v: 2, video: st.name, markers: st.markers, take: st.take, auto: st.auto, p0: st.p0, f: {}, c: {} };
   FIELDS.forEach(k => d.f[k] = $('#' + k).value); CHECKS.forEach(k => d.c[k] = $('#' + k).checked);
-  d.dm = dmState(); d.sopt = st.sopt; d.mlock = st.mlock;
+  d.dm = dmState(); d.sopt = st.sopt; d.mlock = st.mlock; d.cutLock = !!st.cutLock;
   return d;
 }
 function saveProject() { if (!st.name) return; try { localStorage.setItem(pkey(), JSON.stringify(projectData())); } catch (e) {} }
@@ -2632,7 +2641,7 @@ function applyProject(d) {
   Object.entries(d.c || {}).forEach(([k, v]) => { if ($('#' + k)) $('#' + k).checked = v; });
   st.markers = d.markers.slice(); st.take = (d.take || []).slice(); st.auto = (d.auto || []).slice(); st.p0 = d.p0 || null;
   if (d.dm) dmApply(d.dm);
-  st.sopt = d.sopt || {}; st.mlock = d.mlock || {};
+  st.sopt = d.sopt || {}; st.mlock = d.mlock || {}; st.cutLock = !!d.cutLock; cutUI();
   refresh(true); return true;
 }
 function restoreProject() {
@@ -3851,7 +3860,7 @@ function dmRenderGridBC(el) {
   for (let i = a; i < a + per; i++) h += `<div class="dn">${i % dm.div === 0 ? i / dm.div + 1 : ''}</div>`;
   LANES.forEach(l => {
     const ln = dm.lanes[l.k];
-    h += `<div class="dln${dm.sel === l.k ? ' sel' : ''}${ln.mute ? ' mute' : ''}${soloAny() && !ln.solo ? ' dim' : ''}" data-l="${l.k}">${l.name}</div>`;
+    h += `<div class="dln${dm.sel === l.k ? ' sel' : ''}${ln.mute ? ' mute' : ''}${soloAny() && !ln.solo ? ' dim' : ''}" data-l="${l.k}">${l.name.replace(/^Дорожка /, 'Дор. ')}</div>`;
     for (let i = a; i < a + per; i++) {
       const c = dm.grid[l.k][i];
       h += `<div class="dc${i % dm.div === 0 ? ' bt' : ''}${c ? ' v' + c.v : ''}${c && c.f ? ' fl' : ''}" data-l="${l.k}" data-i="${i}">${c && c.r > 1 ? c.r : ''}</div>`;
@@ -4001,8 +4010,8 @@ const IK = {
 };
 function bcIcons() {
   const BR = { x: ['hit', 'Удар'], X: ['acc', 'Акцент'], o: ['gh', 'Призрак (тихо)'], f: ['flam', 'Флэм'], 2: ['r2', 'Рэтчет ×2'], 3: ['r3', 'Рэтчет ×3'], 4: ['r4', 'Рэтчет ×4'], e: ['erase', 'Ластик'] };
-  $('#dmBrush').querySelectorAll('button[data-b]').forEach(b => { const [k, t] = BR[b.dataset.b]; b.innerHTML = SV(IK[k]); b.title = t; b.setAttribute('aria-label', t); });
-  const c = $('#dmClear'); c.innerHTML = SV(IK.broom); c.title = c.ariaLabel = 'Очистить сетку'; $('#dmBrush').appendChild(c);
+  $('#dmBrush').querySelectorAll('button[data-b]').forEach(b => { const [k, t] = BR[b.dataset.b]; b.innerHTML = SV(IK[k]) + `<small>${{ x: 'удар', X: 'сильно', o: 'тихо', f: 'форшлаг', 2: 'дробь 2', 3: 'дробь 3', 4: 'дробь 4', e: 'стереть' }[b.dataset.b]}</small>`; b.title = t; b.setAttribute('aria-label', t); });
+  const c = $('#dmClear'); c.innerHTML = SV(IK.broom) + '<small>всё</small>'; c.title = c.ariaLabel = 'Очистить сетку'; $('#dmBrush').appendChild(c);
   // шапка: ● [▶дубль] · ▶/■ ↶ ↷ 🎲
   const g = $('header .tgroup'), tp = document.createElement('button'); tp.id = 'bcTakePlay'; tp.title = 'Играть записанный дубль'; tp.innerHTML = SV(IK.take);
   $('#recBtn').after(tp); tp.onclick = () => (st.playing ? $('#stopBtn').click() : playTake());
@@ -4028,7 +4037,7 @@ function bcIcons() {
   if (BC === 'phone') {
     const [ms, mg] = $('#seMode').children; ms.textContent = '▶ до конца'; ms.title = 'Играет до конца'; mg.textContent = '✋ держу'; mg.title = 'Играет, пока держишь';
     const L = (q, t, al) => { const b = $(q); b.textContent = t; b.title = al; b.setAttribute('aria-label', al); };
-    L('#seLock', '🔓', 'Держать слайс при новой нарезке'); L('#seAuto', '↺', 'Сбросить начало и конец'); L('#seAll', '→ всем', 'Как у этого — всем пэдам');
+    L('#seLock', '🔓 пэд', 'Держать слайс при новой нарезке'); L('#seAuto', '↺', 'Сбросить начало и конец'); L('#seAll', '→ всем', 'Как у этого — всем пэдам');
   }
   // видео на весь экран: посмотреть монтаж до экспорта
   const B = document.body, X4 = '<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/>'; let fsW = 'take', fsT = 0;
