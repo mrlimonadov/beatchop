@@ -307,7 +307,7 @@ body.bc-phone #bcSub button{min-height:30px;font-size:10px;padding:0 9px}
 body.bc-phone #tabs button{height:46px;gap:2px;font-size:8px}body.bc-phone #tabs button svg{width:20px;height:20px}
 body.bc-phone .fxon{min-height:30px;font-size:12px}body.bc-phone .knob{width:44px}body.bc-phone .knob svg{width:32px;height:32px}
 body.bc main{align-items:stretch}
-#mapBox{flex:0 0 auto;margin-bottom:8px}#padMap{width:100%;height:86px;display:block;touch-action:none;cursor:grab}#mapBox .mb{display:flex;gap:1px;align-items:stretch}#mapInfo{flex:1;align-self:center;font-size:12px;font-variant-numeric:tabular-nums;color:var(--mut);padding:0 6px}
+#mapBox{flex:0 0 auto;margin-bottom:8px}body:not(.bc) #mapBox{position:sticky;top:54px;z-index:4;background:var(--panel);padding:6px 0 8px}#padMap{width:100%;height:86px;display:block;touch-action:none;cursor:grab}#mapBox .mb{display:flex;gap:1px;align-items:stretch}#mapInfo{flex:1;align-self:center;font-size:12px;font-variant-numeric:tabular-nums;color:var(--mut);padding:0 6px}
 body.bc #mapBox{margin:0}body.bc-pad #padMap{height:104px}@media (max-height:640px){body.bc-phone #padMap{height:72px}}
 #seZoom{display:flex;gap:1px;align-items:stretch}#seZoom button{min-width:40px}#seZoom .sp{flex:1}
 #bcStrip{flex:0 0 auto;display:none;gap:2px;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
@@ -1728,6 +1728,7 @@ function jumpPad(i) {   // 🎲 пэд: другой яркий момент, г
   $('#mapOne').onclick = () => jumpPad(st.selSlice);
   $('#mapAll').onclick = () => { if (!st.buf) return; padUndoPush(); st.selSlice = 0; seView = null; autoSlice(1 + Math.floor(Math.random() * 1e6)); renderSliceEd(); };
   window.addEventListener('resize', drawMap);
+  $('[data-pane=pads]').prepend($('#mapBox'));   // карта всегда сверху вкладки
 })();
 const padTimers = {};
 function flash(i) {
